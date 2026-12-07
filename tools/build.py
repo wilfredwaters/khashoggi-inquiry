@@ -44,8 +44,11 @@ def load():
             insert(db, "movement_source", {"movement_id": row["id"], "source_id": s})
 
     for row in rows("event"):
-        cited = row.pop("source")
+        cited, focus, arrow = row.pop("source"), row.pop("focus"), row.pop("arrow")
+        row["arrow_from"], row["arrow_to"] = arrow.split(">") if arrow else (None, None)
         eid = insert(db, "event", row)
+        for p in focus.split(";"):   # every event must name what the camera shows
+            insert(db, "event_focus", {"event_id": eid, "place_id": p})
         for s in cited.split(";"):
             insert(db, "event_source", {"event_id": eid, "source_id": s})
     db.commit()
@@ -99,11 +102,12 @@ if __name__ == "__main__":
     db = load()
     data = {
         "movements": with_list(db, "movement", "start", [("who", "movement_person", "movement_id", "person_id"), ("sources", "movement_source", "movement_id", "source_id")]),
-        "events": with_list(db, "event", "time", [("sources", "event_source", "event_id", "source_id")]),
+        "events": with_list(db, "event", "time", [("focus", "event_focus", "event_id", "place_id"), ("sources", "event_source", "event_id", "source_id")]),
         "people": [dict(r) for r in db.execute("SELECT * FROM person ORDER BY rowid")],
         "places": {r["id"]: dict(r) for r in db.execute("SELECT * FROM place")},
         "sources": {r["id"]: dict(r) for r in db.execute("SELECT * FROM source")},
-        "geo": json.loads((DATA / "geo.json").read_text()),
+        **json.loads((DATA / "geo.json").read_text()),   # routes, counties
+        "buildings": json.loads((DATA / "buildings.json").read_text()),
     }
     data["report"] = report(data["events"])
     (ROOT / "data.js").write_text("var DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")

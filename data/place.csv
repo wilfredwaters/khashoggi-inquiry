@@ -1,18 +1,35 @@
-id,name,lat,lon,basis
-consulate,Saudi consulate,41.08595,29.01212,exact
-residence,Consul General's residence,41.08745,29.01055,approx
-wyndham,Wyndham Grand Levent,41.07727,29.01259,exact
-movenpick,Mövenpick Hotel,41.08631,29.00641,approx
-mosque,Blue Mosque,41.00538,28.97685,exact
-metro,Levent metro,41.07689,29.01379,exact
-ataturk,Atatürk Airport,40.97690,28.81460,exact
-forest,Belgrade Forest,41.18300,28.98500,approx
-riyadh,Riyadh,24.95780,46.69890,exact
-cairo,Cairo,30.11120,31.41390,exact
-dubai,Dubai,25.25320,55.36570,exact
-london,London,51.47000,-0.45430,exact
-washington,Washington,38.90700,-77.03700,approx
-montreal,Montreal,45.50200,-73.56700,approx
-arkansas,Arkansas,34.80000,-92.20000,approx
-yalova,"Farmhouse, Samanlı, Yalova",40.64000,29.21000,approx
-ankara,"Saudi embassy, Ankara",39.89000,32.86000,approx
+id,name,lat,lon,basis,footprint
+consulate,Saudi consulate,41.08595,29.01212,exact,yes
+residence,Consul General's residence,41.08745,29.01055,approx,
+wyndham,Wyndham Grand Levent,41.07727,29.01259,exact,yes
+movenpick,Mövenpick Hotel,41.08632,29.00641,approx,yes
+mosque,Blue Mosque,41.00538,28.97685,exact,yes
+metro,Levent metro,41.07689,29.01379,exact,
+ataturk,Atatürk Airport,40.97690,28.81460,exact,
+forest,Belgrade Forest,41.18300,28.98500,approx,
+riyadh,Riyadh,24.95780,46.69890,exact,
+cairo,Cairo,30.11120,31.41390,exact,
+dubai,Dubai,25.25320,55.36570,exact,
+london,London,51.47000,-0.45430,exact,
+washington,Washington,38.90700,-77.03700,approx,
+montreal,Montreal,45.50200,-73.56700,approx,
+arkansas,Arkansas,34.80000,-92.20000,approx,
+yalova,"Farmhouse, Samanlı, Yalova",40.64000,29.21000,approx,
+ankara,"Saudi embassy, Ankara",39.89603,32.86451,exact,yes
+neom,NEOM,28.10000,35.20000,approx,
+un,"UN, Palais des Nations, Geneva",46.22666,6.14070,exact,yes
+pif,"Public Investment Fund (PIF Tower), Riyadh",24.763688,46.641519,exact,yes
+court,"Istanbul courthouse, Çağlayan",41.068909,28.979960,exact,yes
+odni,"US Director of National Intelligence, McLean, Virginia",38.932205,-77.205193,exact,yes
+embassy,"Saudi embassy, Washington",38.897844,-77.054028,exact,yes
+hrw,"Human Rights Watch (Empire State Building), New York",40.748442,-73.985658,exact,yes
+foster,"Foster + Partners, London",51.480758,-0.168430,exact,yes
+jacobs,"JACOBS, Dallas",32.784811,-96.797180,exact,yes
+aecom,"AECOM, Los Angeles",34.058647,-118.416660,exact,yes
+air,"AIR PRODUCTS, Pennsylvania",40.561224,-75.581101,exact,yes
+bechtel,"BECHTEL, Virginia",38.954459,-77.357448,exact,yes
+parsons,"PARSONS, Virginia",38.841451,-77.438195,exact,yes
+aramco,"Saudi Aramco, Dhahran",26.31000,50.13000,approx,
+carpark,"Car park, Sultangazi",41.10700,28.86800,approx,
+fulton,"Fulton County, Georgia",33.60000,-84.62000,exact,
+dekalb,"DeKalb County, Georgia",33.80000,-84.17000,exact,

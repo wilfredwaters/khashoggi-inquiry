@@ -8,11 +8,14 @@
 <script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/';</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script src="dock.js"></script>
 <script src="data.js"></script>
 <style>
-:root{--bg:#0f1114;--fg:#eceae4;--muted:#a3a7ad;--line:#33373d;--panel:rgba(15,17,20,.93);--gold:#ffb703;--panelH:84px;--mapH:50svh}
+:root{--bg:#0f1114;--fg:#eceae4;--muted:#a3a7ad;--line:#33373d;--panel:rgba(15,17,20,.93);--gold:#ffb703;--panelH:84px;--mapH:50svh;--sideW:min(310px,36vw);--leftW:var(--sideW);--rightW:0px;--cardW:min(380px,36vw)}
+/* Docked panels: the map gets what they leave. */
+.noside{--leftW:0px}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
-#map{position:absolute;inset:0 0 var(--panelH) 0}
+#map{position:absolute;inset:0 var(--rightW) var(--panelH) var(--leftW)}
 #map .cesium-viewer-bottom{font-size:10px}
 #sheet{display:contents}
 #grab{display:none}
@@ -21,6 +24,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 a{color:#8fc1ff}
 .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .lbl{color:var(--muted)}
+.firm{margin-left:6px;padding:1px 7px;border-radius:9px;background:#7ae0c3;color:#111;white-space:nowrap}
+.firm.public{background:#ffd166}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);box-sizing:border-box;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px}
 #row{display:flex;align-items:center;gap:10px}
 #clock{font:700 20px/1 Georgia,serif;min-width:225px;font-variant-numeric:tabular-nums}
@@ -29,12 +34,14 @@ a{color:#8fc1ff}
 #chapters button{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11px;border:0;border-top:3px solid #555;border-radius:0;background:none;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chapters button[aria-current="true"]{border-color:var(--gold);color:var(--fg)}
 /* The story card: what is happening now. */
-#card{position:absolute;right:14px;bottom:calc(var(--panelH) + 26px);width:var(--cardW,380px);box-sizing:border-box;z-index:5;background:var(--panel);border-left:4px solid var(--gold);border-radius:4px;padding:12px 16px}
+#card{position:absolute;right:14px;bottom:calc(var(--panelH) + 26px);width:var(--cardW);box-sizing:border-box;z-index:5;background:var(--panel);border-left:4px solid var(--gold);border-radius:4px;padding:12px 16px}
 #card h2{font:700 23px/1.15 Georgia,serif;margin:2px 0 6px}
 #card p{margin:0 0 6px;font-size:15px}
 #card .src{font-size:12px}
 #cardEdge{position:absolute;top:0;bottom:0;left:-8px;width:12px;cursor:col-resize;touch-action:none}
-#side{position:absolute;top:10px;left:10px;bottom:calc(var(--panelH) + 10px);width:var(--sideW,310px);z-index:5;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
+#side{position:absolute;top:0;left:0;bottom:var(--panelH);width:var(--sideW);z-index:5;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line);box-sizing:border-box}
+.noside #side{display:none}
+
 #title{flex:none;height:var(--topH,55%);overflow:auto;padding:10px 12px;box-sizing:border-box}
 #title h1{font:700 20px/1.15 Georgia,serif;margin:0 0 4px}
 #title .sub{margin:0 0 8px;font-size:12px;color:var(--muted)}
@@ -52,10 +59,12 @@ a{color:#8fc1ff}
 .sw{flex:none;width:18px;height:4px;border-radius:2px}
 /* Reading mode: the UN report scrolls, and scrolling drives the map. */
 #reader{display:none}
-.reading #reader{display:block;position:absolute;top:52px;right:14px;bottom:calc(var(--panelH) + 14px);width:var(--cardW,400px);box-sizing:border-box;z-index:5;overflow-y:auto;overscroll-behavior:contain;
-  background:var(--panel);border-radius:6px;padding:14px 20px;font:16px/1.6 Georgia,serif}
+.reading #reader{display:block;position:absolute;top:0;right:0;bottom:var(--panelH);width:var(--cardW);box-sizing:border-box;z-index:5;border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;
+  background:var(--bg);padding:14px 20px;font:16px/1.6 Georgia,serif}
 .reading #card,.reading #chapters,.reading #play,.reading #prev,.reading #next,.reading #slider,.reading #speed{display:none}
-.reading{--panelH:44px}
+.reading{--panelH:44px;--rightW:var(--cardW)}
+#readEdge{display:none;position:absolute;top:0;bottom:var(--panelH);right:calc(var(--cardW) - 6px);width:12px;z-index:6;cursor:col-resize;touch-action:none}
+.reading #readEdge{display:block}
 #reader:focus{outline:none}
 #reader h2{font:700 19px/1.25 Georgia,serif;margin:28px 0 10px;color:var(--gold)}
 #reader p{margin:0 0 16px}
@@ -90,7 +99,8 @@ a{color:#8fc1ff}
   #chapters button{font-size:0;padding:5px 0}
   #card{position:static;width:auto;border-radius:0;margin:0 0 8px;min-height:170px}
   #card h2{font-size:20px}
-  #cardEdge,#split,#edge{display:none}
+  #cardEdge,#split,#edge,.reading #readEdge{display:none}
+  .noside #side{display:flex}
   #side{position:static;width:auto;border:0;border-radius:0}
   #title{height:auto;overflow:visible}
   #team{overflow:visible;padding-bottom:30px}
@@ -119,6 +129,7 @@ a{color:#8fc1ff}
 </div>
 <div id="card" aria-live="polite"><div id="cardEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the story card" tabindex="0"></div><div id="cardIn"></div></div>
 <div id="reader" tabindex="0" aria-label="The UN report. Scrolling it moves the map."></div>
+<div id="readEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the report" tabindex="0"></div>
 <div id="side">
   <div id="title">
     <h1>Thirteen Fifteen: The Killing of Jamal Khashoggi</h1>
@@ -142,14 +153,18 @@ a{color:#8fc1ff}
     <li><b>No route is the actual route.</b> Flights are drawn as the shortest path, cars by today's road directions.</li>
     <li>Approximate places: the Consul General's residence, the Mövenpick, the forest, the Yalova farmhouse and places shown only as a city.</li>
     <li>Vehicles are drawn far larger than life so you can see them. Car and airliner models are generic; both jets are reported to be Gulfstreams.</li>
-    <li>Gray blocks are today's buildings from OpenStreetMap. Height is the building's real height where recorded, otherwise its floors or 8 m. The consulate is gold.</li>
+    <li>Blocks are today's buildings from Overture Maps; those in the story are gold. Height is the recorded height, otherwise the number of floors or 8 m. The exact building of the Consul General's residence is not published, so a ring marks the area.</li>
+    <li>Arrows run from a firm's headquarters to its Saudi partner: NEOM, the fund or Aramco. Jacobs and Parsons, AECOM and Bechtel are drawn at their address around the time; Air Products and the fund at today's.</li>
   </ul>
   <h3>UN report view</h3>
   <p>The full text of the inquiry's timeline, paragraphs 68 to 161, without its footnotes and tables. Scroll and the map follows the line you are reading, forward or back. Transcripts of the recordings are folded; open them if you choose. The report is in the public domain, as UN documents issued under a symbol are.</p>
   <h3>The people named</h3>
   <p>The fifteen are named in the UN report, from Turkish and other sources. Being named is not a conviction. Saudi Arabia tried eleven people in secret, convicted eight and did not publish their names. The Crown Prince denies ordering the killing.</p>
+  <h3>Business with the fund</h3>
+  <p>Court filings show that the company whose jets carried the team was moved to the Public Investment Fund, which the Crown Prince chairs, ten months before the killing. Cards marked “Business with the fund” show when Western firms and advisers worked with the fund or with NEOM, which it owns, and what was public by then. <b>None of these firms is accused of any part in the killing.</b> JASARA is part-owned by the fund and the hydrogen plant by NEOM; the other deals are contracts. This is a selection, not a full list.</p>
+  <p>Cards marked “Local sales tax” show two of the same firms' contracts with school systems in metro Atlanta. E-SPLOST is a sales tax for school buildings, approved by voters. The counties are shown, but the two school systems leave out the cities that run their own schools, such as Atlanta and Decatur. These contracts are not payments to or from the fund.</p>
   <h3>Sources</h3><ul id="srcList"></ul>
-  <p>Built on the engine and 3D models of <a href="https://github.com/bilawalsidhu/gods-eye-view">God's Eye View</a> by Bilawal Sidhu (MIT license); not affiliated with it. CesiumJS. Imagery: Esri, Maxar, Earthstar Geographics. Buildings and roads: © OpenStreetMap contributors, routed with OSRM.</p>
+  <p>Built on the engine and 3D models of <a href="https://github.com/bilawalsidhu/gods-eye-view">God's Eye View</a> by Bilawal Sidhu (MIT license); not affiliated with it. CesiumJS. Imagery: Esri, Maxar, Earthstar Geographics. Buildings: Overture Maps Foundation, © OpenStreetMap contributors and others. Roads: © OpenStreetMap contributors, routed with OSRM.</p>
   <p><button id="closeAbout" type="button">Close</button></p>
 </div></div>
 
@@ -163,22 +178,28 @@ a{color:#8fc1ff}
 // event gets time to be read.
 (function(){
 var C = Cesium;
-var READ_CPS = 17, MIN_HOP = 6.5;          // reading speed, characters a second; shortest event, s
+var READ_CPS = 34, MIN_HOP = 3.25;         // reading speed, characters a second; shortest event, s
 var TRAVEL_SHARE = 0.96;                   // share of an event's slot used to move time on
-var SPEEDS = [1, 2, 4];
-var FLY_S = 2.6, TILT = -48;               // camera flight time, s; tilt, degrees
+var SPEEDS = [1, 2, 4, 0.5];
+var FLY_S = 1.8, TILT = -48;               // camera flight time, s; tilt, degrees
+var WIDE_KM = 9000, GLOBE_KM = 12000;                      // whole-globe views look straight down
 var TILT_FAR = -72, FAR_KM = 300;          // look more steeply down on long flights
 var CRUISE_M = 11000, STEPS = 60;          // flights: cruise height and samples
 var SNAPS = [0.3, 0.5, 0.8], MAP_MIN = 0.15, MAP_MAX = 0.9, TAP_PX = 6, PHONE_PX = 700;
 var SIDE_MIN = 240, SIDE_MAX = 620, SECTION_MIN = 80, NUDGE = 20;
+var CLOSE_SHARE = 0.5, CLOSE_D = 8;         // events that visit a building first: share of the slot, shortest slot, s
+var CLOSE_KM = 1.1, LABEL_M = 200000;      // how near that visit is; far labels start here
+var ARC_RISE = 0.16, ARC_COL = '#7ae0c3';  // an arrow's peak, as a share of its length
+var MAP_LEAST = 240;                       // px of map the side panels must leave
 var ZONE = '+03:00';
 
 var KINDS = {
-  jet:{name:'The two jets (Sky Prime)', col:'#ffb703', model:'glf4', px:74},
-  airline:{name:'Airliners', col:'#7cc6fe', model:'a333', px:64},
+  jet:{name:'The two jets (Sky Prime)', col:'#ffd000', model:'glf4', px:74},
+  airline:{name:'Airliners', col:'#19d3ff', model:'a333', px:64},
   car:{name:'Cars and taxis', col:'#ff6b6b', model:'car', px:38},
   van:{name:'Vans', col:'#f15bb5', model:'van', px:42},
   walk:{name:'On foot or unknown', col:'#9ef01a', px:0}};
+var TAGS = {firm:'Business with the fund', public:'Local sales tax'};
 var BASIS = {report:'UN report', press:'press', tracking:'flight tracking', estimate:'our estimate'};
 
 function $(id){ return document.getElementById(id); }
@@ -195,7 +216,7 @@ DATA.movements.forEach(function(m){ m.a = ms(m.start); m.b = ms(m.end); });
 // --- Story time -----------------------------------------------------
 
 var total = 0;
-events.forEach(function(e){ e.s = total; e.d = Math.max(MIN_HOP, (e.title.length + e.text.length) / READ_CPS); total += e.d; });
+events.forEach(function(e){ e.s = total; if(e.arrow_from){ e.close = e.arrow_from; } e.d = Math.max(e.close ? CLOSE_D : MIN_HOP, (e.title.length + e.text.length) / READ_CPS); total += e.d; });
 function eventAt(s){ for(var i = events.length - 1; i > 0; i--){ if(events[i].s <= s){ return i; } } return 0; }
 
 // Where real time gets to while an event is told: the end of the journeys
@@ -217,12 +238,15 @@ function timeAt(s){
 // --- Globe ----------------------------------------------------------
 
 C.Ion.defaultAccessToken = undefined;
+var IMAGERY = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 var viewer = new C.Viewer('map', {baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({
-    url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel:19,
+    url:IMAGERY + '{z}/{y}/{x}', maximumLevel:19,
     credit:new C.Credit('Imagery: Esri, Maxar, Earthstar Geographics', true)})),
   animation:false, timeline:false, baseLayerPicker:false, geocoder:false, homeButton:false, sceneModePicker:false,
   navigationHelpButton:false, fullscreenButton:false, infoBox:false, selectionIndicator:false, requestRenderMode:false});
 viewer.clock.shouldAnimate = false;
+// Borders and place names over the imagery.
+var names = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({url:'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', maximumLevel:19}));
 // Ground haze blanked the whole globe on an M2 Mac (Cesium 1.135), so it is off.
 viewer.scene.globe.showGroundAtmosphere = false;
 viewer.scene.fog.enabled = false;
@@ -247,13 +271,14 @@ function track(m){
     }
     return pts;
   }
-  var line = DATA.geo.routes[m.origin + '>' + m.dest].map(function(p){ return C.Cartesian3.fromDegrees(p[0], p[1], 2); }), run = [0];
+  var line = DATA.routes[m.origin + '>' + m.dest].map(function(p){ return C.Cartesian3.fromDegrees(p[0], p[1], 2); }), run = [0];
   for(var j = 1; j < line.length; j++){ run.push(run[j - 1] + C.Cartesian3.distance(line[j], line[j - 1])); }
   line.forEach(function(p, k){ if(!k || run[k] > run[k - 1]){ pts.push([run[k] / run[run.length - 1], p]); } });
   return pts;
 }
 
-var TURN = C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z, Math.PI);   // the models' noses point along -X
+var CASE = C.Color.fromCssColorString('#101418'), CASE_DROP_M = 3000;
+var TURN = C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z, Math.PI / 2);   // the models' noses point along -Y; travel is +X
 moves.forEach(function(m){
   var k = KINDS[m.kind], col = C.Color.fromCssColorString(k.col), pts = track(m), pos = new C.SampledPositionProperty();
   pts.forEach(function(p){ pos.addSample(jd(m.a + (m.b - m.a) * p[0]), p[1]); });
@@ -264,14 +289,22 @@ moves.forEach(function(m){
   m.ents = [viewer.entities.add({
     availability:new C.TimeIntervalCollection([new C.TimeInterval({start:jd(m.a), stop:jd(m.b)})]), position:pos,
     orientation:new C.CallbackProperty(function(t, r){ var q = facing.getValue(t); return q && C.Quaternion.multiply(q, TURN, r || new C.Quaternion()); }, false),
-    model:k.model ? {uri:'models/' + k.model + '.glb', distanceDisplayCondition:near, minimumPixelSize:k.px, maximumScale:90000, color:C.Color.WHITE, silhouetteColor:col, silhouetteSize:1.5} : undefined,
+    model:k.model ? {uri:'models/' + k.model + '.glb', distanceDisplayCondition:near, minimumPixelSize:k.px, maximumScale:90000, color:C.Color.WHITE, silhouetteColor:col, silhouetteSize:2} : undefined,
     point:k.model ? undefined : {pixelSize:12, color:col, outlineColor:C.Color.BLACK, outlineWidth:2, disableDepthTestDistance:Infinity},
-    path:{leadTime:0, trailTime:1e9, width:4, material:ink, distanceDisplayCondition:near},
+    path:{leadTime:0, trailTime:1e9, width:5, material:ink, distanceDisplayCondition:near},
     label:text(m.label, {col:k.col, up:-30, near:near})})];
 
-  // The finished journey stays as a faint line for the rest of that day's story.
-  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:2, material:sure ? col.withAlpha(0.45) : new C.PolylineDashMaterialProperty({color:col.withAlpha(0.45), dashLength:14}),
-    show:new C.CallbackProperty(function(){ return now > m.b && now < m.b + 20 * 3600e3 && !off.trails; }, false)}}));
+  // A dark casing just under the line, so it stands out on pale desert.
+  var drop = flies ? CASE_DROP_M : 3, low = new C.SampledPositionProperty();
+  function under(q){ var c = C.Cartographic.fromCartesian(q); return C.Cartesian3.fromRadians(c.longitude, c.latitude, c.height - drop); }
+  pts.forEach(function(p){ low.addSample(jd(m.a + (m.b - m.a) * p[0]), under(p[1])); });
+  m.ents.push(viewer.entities.add({availability:m.ents[0].availability, position:low, path:{leadTime:0, trailTime:1e9, width:11, material:CASE, distanceDisplayCondition:near}}));
+  function past(){ return now > m.b && now < m.b + 20 * 3600e3 && !off.trails; }
+  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return under(p[1]); }), width:6, material:CASE, show:new C.CallbackProperty(past, false)}}));
+
+  // The finished journey stays as a thinner line for the rest of that day's story.
+  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:3, material:sure ? col.withAlpha(0.85) : new C.PolylineDashMaterialProperty({color:col.withAlpha(0.85), dashLength:14}),
+    show:new C.CallbackProperty(past, false)}}));
 });
 
 function text(s, o){
@@ -279,43 +312,123 @@ function text(s, o){
     verticalOrigin:C.VerticalOrigin.BOTTOM, pixelOffset:new C.Cartesian2(0, o.up), disableDepthTestDistance:Infinity, distanceDisplayCondition:o.near, show:o.show === undefined ? true : o.show};
 }
 
-// Places: city pins show from far off, Istanbul sites from close by.
-// How far off each Istanbul site is still labeled, m; the rest crowd the consulate.
+// Places. Those the event is about are always labeled, on a dark plate.
+// Otherwise city pins show from far off and Istanbul sites from close by.
+// SEEN: how far off each Istanbul site is still labeled, m.
 var SEEN = {ataturk:400000, yalova:400000, forest:400000, consulate:400000, mosque:60000, metro:24000};
-var FAR = {riyadh:1, cairo:1, dubai:1, london:1, washington:1, montreal:1, arkansas:1, ankara:1};
+var FAR = {riyadh:1, cairo:1, dubai:1, london:1, washington:1, montreal:1, arkansas:1};
+var FIRMS = {jacobs:1, aecom:1, air:1, bechtel:1, parsons:1};
+// Labels seen from afar, set beside their dots so that close neighbors don't
+// overlap: [side, x, y, shorter name].
+var BESIDE = {air:['RIGHT', -12, -30], bechtel:['RIGHT', -12, -11], parsons:['RIGHT', -12, 8], jacobs:['CENTER', 0, 40],
+  neom:['RIGHT', -10, 14], pif:['LEFT', 12, 0, 'The fund, Riyadh']};
+var GOLD = C.Color.fromCssColorString('#ffb703'), ANY = new C.DistanceDisplayCondition(0, 1e9);
+var roof = {};
+DATA.buildings.forEach(function(b){ if(b.place){ roof[b.place] = b.h; } });
+
+var lead = '', focus = {};                            // ids of the places the event is about
+function live(fn){ return new C.CallbackProperty(fn, false); }
 Object.keys(DATA.places).forEach(function(id){
   var p = DATA.places[id], range = FAR[id] ? new C.DistanceDisplayCondition(80000, 3e7) : new C.DistanceDisplayCondition(0, SEEN[id] || 4500);
-  var l = text(p.name, {up:-9, near:range});
-  l.text = new C.CallbackProperty(function(){ var n = here[id] || 0; return p.name + (n ? '\n' + n + ' of the fifteen' : ''); }, false);
-  p.ent = viewer.entities.add({position:at(id, 4), label:l,
-    point:{pixelSize:9, color:id === 'consulate' ? C.Color.fromCssColorString('#ffb703') : C.Color.WHITE, outlineColor:C.Color.BLACK, outlineWidth:2, distanceDisplayCondition:range, disableDepthTestDistance:Infinity}});
+  var title = p.name + (p.basis === 'approx' && !FAR[id] ? ' (approximate)' : '');
+  function words(){ var n = here[id] || 0; return title + (n && now < STORY_END ? '\n' + n + ' of the fifteen' : ''); }
+  function plate(l){
+    l.showBackground = live(function(){ return !!focus[id]; });
+    l.backgroundColor = C.Color.fromCssColorString('#0f1114').withAlpha(0.8);
+    if(FIRMS[id]){ l.font = '700 16px sans-serif'; l.fillColor = C.Color.fromCssColorString(ARC_COL); }
+    return l;
+  }
+  var l = plate(text(p.name, {up:-12, near:live(function(){ return focus[id] || named[id] ? ANY : range; })}));
+  l.text = live(words);
+  var dot = {pixelSize:9, color:roof[id] ? GOLD : C.Color.WHITE, outlineColor:C.Color.BLACK, outlineWidth:2, distanceDisplayCondition:live(function(){ return focus[id] || named[id] ? ANY : range; }), disableDepthTestDistance:Infinity};
+  var side = BESIDE[id];
+  if(side){
+    l.distanceDisplayCondition = new C.DistanceDisplayCondition(0, LABEL_M);
+    var far = plate(text(side[3] || p.name, {up:0, near:new C.DistanceDisplayCondition(LABEL_M, 1e9)}));
+    far.horizontalOrigin = C.HorizontalOrigin[side[0]];
+    far.verticalOrigin = C.VerticalOrigin.CENTER;
+    far.pixelOffset = new C.Cartesian2(side[1], side[2]);
+    p.far = viewer.entities.add({position:at(id, 4), label:far});
+  }
+  // The label stands on the building's roof.
+  p.ent = viewer.entities.add({position:at(id, (roof[id] || 0) + 4), label:l, point:dot});
+});
+// The residence's exact building is not published: a ring, not a footprint.
+viewer.entities.add({position:at('residence'), ellipse:{semiMajorAxis:38, semiMinorAxis:38, height:1, material:GOLD.withAlpha(0.3), outline:true, outlineColor:GOLD, distanceDisplayCondition:new C.DistanceDisplayCondition(0, 20000)}});
+// Counties: shown while an event is about them, the first one brighter.
+Object.keys(DATA.counties).forEach(function(id){
+  var ring = C.Cartesian3.fromDegreesArray(DATA.counties[id]), shown = live(function(){ return !!focus[id]; });
+  var tint = new C.ColorMaterialProperty(live(function(){ return GOLD.withAlpha(lead === id ? 0.55 : 0.15); }));
+  viewer.entities.add({polygon:{hierarchy:ring, height:0, material:tint, show:shown}, polyline:{positions:ring, width:3, material:GOLD, arcType:C.ArcType.GEODESIC, show:shown}});
 });
 // Istanbul needs a name on the long flights, when its sites are hidden.
-viewer.entities.add({position:at('consulate'), label:text('Istanbul', {up:-9, near:new C.DistanceDisplayCondition(400000, 3e7)}), point:{pixelSize:9, color:C.Color.fromCssColorString('#ffb703'), distanceDisplayCondition:new C.DistanceDisplayCondition(400000, 3e7), disableDepthTestDistance:Infinity}});
+var istanbul = viewer.entities.add({position:at('consulate'), label:text('Istanbul', {up:-9, near:new C.DistanceDisplayCondition(400000, 3e7), show:live(function(){ return !focus.consulate && !focus.ataturk && !focus.ankara; })}), point:{pixelSize:9, color:GOLD, distanceDisplayCondition:new C.DistanceDisplayCondition(400000, 3e7), disableDepthTestDistance:Infinity}});
 
-// Labels draw over the ground, so hide cities on the far side of the Earth.
+// Labels draw over the ground, so hide places on the far side of the Earth.
+// A firm is named while its arrow shows.
 viewer.scene.preRender.addEventListener(function(sc){
   var eye = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, sc.camera.positionWC);
-  Object.keys(FAR).forEach(function(id){ DATA.places[id].ent.show = !off.places && eye.isPointVisible(at(id, 4)); });
+  Object.keys(DATA.places).forEach(function(id){
+    // Arrows get a clean globe: only the firms and their partners are named.
+    var busy = Object.keys(named).length || FIRMS[id];
+    var p = DATA.places[id], up = !off.places && (!busy || focus[id] || named[id]) && eye.isPointVisible(at(id, 4));
+    p.ent.show = up;
+    if(p.far){ p.far.show = up && !!(focus[id] || named[id]); }
+  });
+  istanbul.show = !off.places && !Object.keys(named).length && eye.isPointVisible(at('consulate', 4));
 });
 
-function inside(p, x, y){
-  var hit = false;
-  for(var i = 0, j = p.length - 2; i < p.length; j = i, i += 2){
-    if((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]){ hit = !hit; }
-  }
-  return hit;
+// --- Arrows ---------------------------------------------------------
+//
+// From a firm's headquarters to its Saudi partner. Each grows while its
+// event is told, after a visit to the headquarters. Later business events
+// keep the earlier arrows, so they add up.
+
+var named = {};                            // firms whose arrow is showing
+function arcPart(i){
+  if(off.arrows || told < 0 || document.body.classList.contains('reading')){ return 0; }
+  if(told === i){ return Math.max(0, Math.min(1, ((s - events[i].s) / events[i].d - CLOSE_SHARE) / (0.85 - CLOSE_SHARE))); }
+  return i < told && stage && events[told].km >= GLOBE_KM && events[i].chapter === events[told].chapter ? 1 : 0;
 }
-var blocks = viewer.scene.primitives.add(new C.Primitive({asynchronous:true, appearance:new C.PerInstanceColorAppearance({translucent:true, closed:true}),
-  geometryInstances:DATA.geo.buildings.map(function(b){
-    var gold = inside(b.p, DATA.places.consulate.lon, DATA.places.consulate.lat);
-    return new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(b.p)), extrudedHeight:b.h, height:0, vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
-      attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(gold ? C.Color.fromCssColorString('#ffb703').withAlpha(0.85) : C.Color.fromCssColorString('#c8ccd2').withAlpha(0.55))}});
-  })}));
+events.forEach(function(e, i){
+  if(!e.arrow_from){ return; }
+  var a = DATA.places[e.arrow_from], b = DATA.places[e.arrow_to];
+  var g = new C.EllipsoidGeodesic(C.Cartographic.fromDegrees(a.lon, a.lat), C.Cartographic.fromDegrees(b.lon, b.lat)), pts = [];
+  for(var k = 0; k <= STEPS; k++){
+    var c = g.interpolateUsingFraction(k / STEPS);
+    pts.push(C.Cartesian3.fromRadians(c.longitude, c.latitude, g.surfaceDistance * ARC_RISE * Math.sin(Math.PI * k / STEPS) + 2000));
+  }
+  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(C.Color.fromCssColorString(ARC_COL)),
+    distanceDisplayCondition:new C.DistanceDisplayCondition(LABEL_M, 1e9),
+    show:live(function(){ return arcPart(i) > 0.03; }),
+    positions:live(function(){ return pts.slice(0, Math.max(2, Math.round(arcPart(i) * STEPS) + 1)); })}});
+});
+function nameFirms(){
+  named = {};
+  events.forEach(function(e, i){ if(e.arrow_from && arcPart(i) > 0){ named[e.arrow_from] = named[e.arrow_to] = 1; } });
+}
+
+// Buildings from Overture Maps; those in the story are gold. They share
+// Cesium's background workers with the map tiles, so they wait until the
+// Earth has drawn, or the first visit would open on a black screen.
+var BLOCKS_WAIT_MS = 8000, blocks = null;
+function addBlocks(){
+  if(blocks){ return; }
+  blocks = viewer.scene.primitives.add(new C.Primitive({asynchronous:true, show:!off.blocks, appearance:new C.PerInstanceColorAppearance({translucent:true, closed:true}),
+    geometryInstances:[].concat.apply([], DATA.buildings.map(function(b){
+      return b.p.map(function(ring){
+        return new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ring)), extrudedHeight:b.h, height:0, vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
+          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(b.place ? GOLD.withAlpha(0.9) : C.Color.fromCssColorString('#c8ccd2').withAlpha(0.5))}});
+      });
+    }))}));
+}
+viewer.scene.globe.tileLoadProgressEvent.addEventListener(function(left){ if(!left){ addBlocks(); } });
+setTimeout(addBlocks, BLOCKS_WAIT_MS);
 
 // --- Where each man is ----------------------------------------------
 
 var now = events[0].t, here = {};
+var STORY_END = ms('2018-10-05T00:00');    // the map stops counting the fifteen after they are home
 function whereIs(p){
   var last = null;
   DATA.movements.forEach(function(m){ if(m.who.indexOf(p.id) >= 0 && m.a <= now){ last = m; } });
@@ -334,28 +447,56 @@ function team(){
 
 // --- Playback -------------------------------------------------------
 
-var s = 0, told = -1, view = null, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
+var s = 0, told = -1, stage = 0, view = null, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
 var DATE = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
 
 // Frame an event: look north at its point from `km` away. Panels cover part
 // of a desktop screen and a phone screen is narrow, so stand further back.
 function frame(e, secs){
   view = e;
-  var far = e.km >= FAR_KM, back = phone() ? 1.5 : 1.15;
-  // On desktop, aim a little southeast so the story card covers less.
-  var shift = phone() ? 0 : e.km / 1000;
+  // A map taller than it is wide shows less from side to side.
+  var far = e.km >= FAR_KM, box = $('map'), back = phone() ? 1.5 : 1.15 * Math.max(1, box.clientHeight / box.clientWidth);
+  // On desktop, aim a little southeast so the story card covers less. Views
+  // across the Atlantic need the full width.
+  var shift = phone() || e.km > WIDE_KM || document.body.classList.contains('reading') ? 0 : e.km / 1000;
   viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(e.lon + shift * 1.3, e.lat - shift * 0.9), 1),
-    {duration:secs, offset:new C.HeadingPitchRange(0, C.Math.toRadians(far ? TILT_FAR : TILT), e.km * 1000 * back)});
+    {duration:secs, offset:new C.HeadingPitchRange(0, C.Math.toRadians(e.km >= GLOBE_KM ? -90 : far ? TILT_FAR : TILT), e.km * 1000 * back)});
 }
 
-function cite(id){ var x = DATA.sources[id]; return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title.split(/,| \(/)[0]) + '</a>'; }
+// An event with a building to visit has two views: 0 close up, then 1.
+function stageAt(e){ return e.close && s - e.s < e.d * CLOSE_SHARE ? 0 : 1; }
+function viewOf(e){
+  if(stage){ return e; }
+  var p = DATA.places[e.close];
+  return {lat:p.lat, lon:p.lon, km:Math.max(CLOSE_KM, (roof[e.close] || 0) * 5 / 1000)};
+}
+function cite(id){ var x = DATA.sources[id]; if(!x.url){ return esc(x.title.split(/,| \(/)[0]); } return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title.split(/,| \(/)[0]) + '</a>'; }
 function tell(i, secs){
   told = i;
   var e = events[i];
-  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
+  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + (TAGS[e.kind] ? ' <b class="firm ' + e.kind + '">' + TAGS[e.kind] + '</b>' : '') + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
   $('chapters').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-current', b.title === e.chapter); });
-  if(follow){ frame(e, secs); } else { view = e; }
+  stage = stageAt(e);
+  preload(events[i + 1]);
+  if(follow){ frame(viewOf(e), secs); } else { view = viewOf(e); }
 }
+// Load the next close-up's imagery early, so the camera doesn't arrive to a blur.
+var AHEAD = [13, 15, 16, 17], fetched = {};
+function preload(e){
+  if(!e || !e.close && e.km > 5){ return; }
+  var p = e.close ? DATA.places[e.close] : e, lat = p.lat * Math.PI / 180;
+  AHEAD.forEach(function(z){
+    var n = Math.pow(2, z), x = Math.floor((p.lon + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * n);
+    [-1, 0, 1].forEach(function(i){ [-1, 0, 1].forEach(function(j){
+      var key = z + '/' + (y + j) + '/' + (x + i);
+      if(fetched[key]){ return; }
+      fetched[key] = new Image();
+      fetched[key].crossOrigin = 'anonymous';
+      fetched[key].src = IMAGERY + key;
+    }); });
+  });
+}
+function look(ids){ focus = {}; lead = ids ? ids[0] : ''; (ids || []).forEach(function(id){ focus[id] = 1; }); }
 function setNow(t, label){
   now = t;
   viewer.clock.currentTime = jd(now);
@@ -366,6 +507,12 @@ function seek(v, secs){
   var i = eventAt(s), e = events[i];
   setNow(timeAt(s), e.when_text);
   if(i !== told){ tell(i, secs === undefined ? FLY_S : secs); team(); }
+  else if(stage !== stageAt(e)){
+    stage = stageAt(e);
+    if(follow){ frame(viewOf(e), FLY_S); } else { view = viewOf(e); }
+  }
+  nameFirms();
+  look(stage ? e.focus : e.focus.concat(e.close));
   $('slider').value = s / total * 1000;
 }
 function setPlay(on){ playing = on; $('play').innerHTML = on ? '&#10074;&#10074; Pause' : '&#9654; Play'; }
@@ -379,19 +526,26 @@ viewer.scene.preUpdate.addEventListener(function(){
   if(t - teamAt > 500){ teamAt = t; team(); }
 });
 
-$('play').onclick = function(){ if(!playing && s > total - 0.1){ seek(0); } setPlay(!playing); };
-$('prev').onclick = function(){ seek(events[Math.max(0, told - 1)].s); };
-$('next').onclick = function(){ seek(events[Math.min(events.length - 1, told + 1)].s); };
+// Playing or stepping through the story always follows it.
+$('play').onclick = function(){ if(!playing && s > total - 0.1){ seek(0); } setPlay(!playing); if(playing && !follow){ setFollow(true); } };
+$('prev').onclick = function(){ setFollow(true); seek(events[Math.max(0, told - 1)].s); };
+$('next').onclick = function(){ setFollow(true); seek(events[Math.min(events.length - 1, told + 1)].s); };
 $('speed').onclick = function(){ speed = (speed + 1) % SPEEDS.length; this.textContent = SPEEDS[speed] + '×'; };
 $('slider').oninput = function(){ setPlay(false); seek(this.value / 1000 * total); team(); };
 
 // Moving the camera by hand stops it following the story.
 function setFollow(on){ follow = on; $('follow').setAttribute('aria-pressed', on); if(on){ frame(view, FLY_S); } }
 $('follow').onclick = function(){ setFollow(!follow); };
-['pointerdown', 'wheel'].forEach(function(t){ viewer.canvas.addEventListener(t, function(){ if(follow){ viewer.camera.cancelFlight(); setFollow(false); } }, {passive:true}); });
+// A plain click does not.
+function letGo(){ if(follow){ viewer.camera.cancelFlight(); setFollow(false); } }
+var pressed = null;
+viewer.canvas.addEventListener('pointerdown', function(e){ pressed = [e.clientX, e.clientY]; });
+viewer.canvas.addEventListener('pointermove', function(e){ if(pressed && e.buttons && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > TAP_PX){ letGo(); } });
+window.addEventListener('pointerup', function(){ pressed = null; });
+viewer.canvas.addEventListener('wheel', letGo, {passive:true});
 
 $('chapters').innerHTML = Array.from(new Set(events.map(function(e){ return e.chapter; }))).map(function(c){ return '<button type="button" title="' + esc(c) + '" aria-label="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
-$('chapters').onclick = function(e){ var c = e.target.title; if(c){ seek(events.filter(function(x){ return x.chapter === c; })[0].s); } };
+$('chapters').onclick = function(e){ var c = e.target.title; if(c){ setFollow(true); seek(events.filter(function(x){ return x.chapter === c; })[0].s); } };
 
 // --- Reading the report ---------------------------------------------
 //
@@ -409,7 +563,7 @@ events.forEach(function(e){ byId[e.id] = e; });
 function piece(x){
   if(!x.v){ return esc(x.t); }
   var e = byId[x.v.event];
-  cues.push(e ? {a:e.t, b:e.u, label:e.when_text, lat:e.lat, lon:e.lon, km:e.km} : {a:ms(x.v.start), b:ms(x.v.end), lat:x.v.lat, lon:x.v.lon, km:x.v.km});
+  cues.push(e ? {a:e.t, b:e.u, label:e.when_text, lat:e.lat, lon:e.lon, km:e.km, focus:e.focus} : {a:ms(x.v.start), b:ms(x.v.end), lat:x.v.lat, lon:x.v.lon, km:x.v.km});
   return '<span data-c="' + (cues.length - 1) + '">' + esc(x.t) + '</span>';
 }
 reader.innerHTML = '<p class="intro">From the UN Special Rapporteur’s inquiry, A/HRC/41/CRP.1, Part I. Scroll to move through it; the map follows.</p>' + DATA.report.map(function(p){
@@ -435,6 +589,8 @@ function read(){
     if(spans[cue]){ spans[cue].classList.remove('on'); }
     spans[i].classList.add('on');
     cue = i;
+    look(c.focus);
+    nameFirms();
     if(follow){ frame(c, READ_FLY_S); } else { view = c; }
   }
   team();
@@ -458,11 +614,12 @@ $('modes').onclick = function(e){ if(e.target.dataset.mode){ setMode(e.target.da
 function layer(k, name, cats){ return '<div class="lay"><label><input type="checkbox" data-layer="' + k + '" checked><span>' + name + '</span></label>' + (cats ? '<div class="cats">' + cats + '</div>' : '') + '</div>'; }
 $('key').innerHTML = layer('moves', 'Journeys (dashed: a time is estimated)', Object.keys(KINDS).map(function(k){
     return '<button type="button" data-k="' + k + '" aria-pressed="true"><i class="sw" style="background:' + KINDS[k].col + '"></i><span>' + KINDS[k].name + '</span></button>'; }).join(''))
-  + layer('trails', 'Finished journeys') + layer('labels', 'Labels') + layer('places', 'Places') + layer('blocks', 'Buildings');
+  + layer('arrows', 'Arrows: firms and their Saudi partners') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
 function apply(){
   moves.forEach(function(m){ var on = !off.moves && !off[m.kind]; m.ents.forEach(function(x){ x.show = on; }); m.ents[0].label.show = !off.labels; });
-  Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.show = !off.places; DATA.places[k].ent.label.show = !off.labels; });
-  blocks.show = !off.blocks;
+  Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.label.show = !off.labels; if(DATA.places[k].far){ DATA.places[k].far.label.show = !off.labels; } });
+  names.show = !off.names;
+  if(blocks){ blocks.show = !off.blocks; }
 }
 $('key').onchange = function(e){ off[e.target.dataset.layer] = !e.target.checked; apply(); };
 $('key').onclick = function(e){ var b = e.target.closest('button'); if(b){ off[b.dataset.k] = !off[b.dataset.k]; b.setAttribute('aria-pressed', !off[b.dataset.k]); apply(); } };
@@ -495,9 +652,13 @@ function handle(id, axis, sign, size, set){
   h.addEventListener('keydown', function(e){ var d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if(d){ e.preventDefault(); set(size() + sign * d * NUDGE); } });
 }
 function setter(name, lo, hi){ return function(px){ document.documentElement.style.setProperty(name, Math.max(lo, Math.min(hi(), px)) + 'px'); }; }
-function wide(){ return Math.min(SIDE_MAX, window.innerWidth / 2 - 40); }
+function wide(){ return Math.min(SIDE_MAX, (window.innerWidth - MAP_LEAST) / 2); }
 handle('edge', 'clientX', 1, function(){ return $('side').offsetWidth; }, setter('--sideW', SIDE_MIN, wide));
 handle('cardEdge', 'clientX', -1, function(){ return $('card').offsetWidth; }, setter('--cardW', SIDE_MIN, wide));
+handle('readEdge', 'clientX', -1, function(){ return reader.offsetWidth; }, setter('--cardW', SIDE_MIN, wide));
+dock.tab({side:'left', at:'var(--leftW)', bottom:'var(--panelH)', off:'noside'});
+// Keep the story in frame when the map's share of the screen changes.
+new ResizeObserver(function(){ if(view && follow){ frame(view, 0); } }).observe($('map'));
 handle('split', 'clientY', 1, function(){ return $('title').offsetHeight; }, setter('--topH', SECTION_MIN, function(){ return $('side').clientHeight - SECTION_MIN; }));
 
 var grab = $('grab'), drag = null, snap = 1;
@@ -508,7 +669,7 @@ grab.addEventListener('pointerup', function(){ if(drag && !drag.moved){ snap = (
 
 // --- About and start ------------------------------------------------
 
-$('srcList').innerHTML = Object.values(DATA.sources).map(function(x){ return '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a></li>'; }).join('');
+$('srcList').innerHTML = Object.values(DATA.sources).map(function(x){ return '<li>' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>' : esc(x.title)) + '</li>'; }).join('');
 $('aboutBtn').onclick = function(){ $('about').style.display = 'flex'; };
 $('closeAbout').onclick = function(){ $('about').style.display = 'none'; };
 $('about').onclick = function(e){ if(e.target === this){ this.style.display = 'none'; } };

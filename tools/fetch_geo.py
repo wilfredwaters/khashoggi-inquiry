@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch road routes (OSRM) and buildings (OpenStreetMap) once, into data/.
+"""Fetch road routes (OSRM) and county outlines (US Census) once, into data/geo.json.
 
 Routes are today's shortest drive, not the route taken: the report gives
 only the two ends.
@@ -13,10 +13,8 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 AGENT = {"User-Agent": "static-map-build"}
-OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
-            "https://maps.mail.ru/osm/tools/overpass/api/interpreter")
-AREAS = [(41.0864, 29.0110, 330), (41.0055, 28.9768, 260)]   # consulate and residence; Blue Mosque (lat, lon, m)
-FLOOR_M, DEFAULT_M = 3.2, 8.0
+CENSUS = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query"
+COUNTIES = {"13121": "fulton", "13089": "dekalb"}   # FIPS code: place id
 
 
 def get(url, body=None):
@@ -41,33 +39,14 @@ def routes():
     return out
 
 
-def height(tags):
-    try:
-        return float(tags["height"].split()[0])
-    except (KeyError, ValueError):
-        pass
-    try:
-        return float(tags["building:levels"]) * FLOOR_M
-    except (KeyError, ValueError):
-        return DEFAULT_M
-
-
-def buildings():
-    q = "".join(f'way["building"](around:{r},{lat},{lon});' for lat, lon, r in AREAS)
-    body = urllib.parse.urlencode({"data": f"[out:json][timeout:60];({q});out geom tags;"}).encode()
-    for host in OVERPASS:
-        try:
-            found = get(host, body)["elements"]
-            break
-        except Exception as e:
-            print(host, e)
-    else:
-        raise SystemExit("No Overpass server answered")
-    return [{"h": round(height(w["tags"]), 1), "c": "Suudi" in w["tags"].get("name", ""),
-             "p": [round(v, 6) for g in w["geometry"] for v in (g["lon"], g["lat"])]} for w in found]
+def counties():
+    """Outer ring of each county, as [lon, lat, lon, lat, ...]."""
+    ids = ",".join(f"'{g}'" for g in COUNTIES)
+    query = urllib.parse.urlencode({"where": f"GEOID IN ({ids})", "outFields": "GEOID", "outSR": 4326, "maxAllowableOffset": 0.002, "geometryPrecision": 4, "f": "geojson"})
+    return {COUNTIES[c["properties"]["GEOID"]]: [v for xy in c["geometry"]["coordinates"][0] for v in xy] for c in get(f"{CENSUS}?{query}")["features"]}
 
 
 if __name__ == "__main__":
-    geo = {"routes": routes(), "buildings": buildings()}
+    geo = {"routes": routes(), "counties": counties()}
     (DATA / "geo.json").write_text(json.dumps(geo, separators=(",", ":")))
-    print(len(geo["routes"]), "routes,", len(geo["buildings"]), "buildings,", sum(b["c"] for b in geo["buildings"]), "marked as the consulate")
+    print(len(geo["routes"]), "routes")
