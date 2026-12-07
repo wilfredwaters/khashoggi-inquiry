@@ -28,7 +28,11 @@ a{color:#8fc1ff}
 .firm.public{background:#ffd166}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);box-sizing:border-box;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px}
 #row{display:flex;align-items:center;gap:10px}
-#clock{font:700 20px/1 Georgia,serif;min-width:225px;font-variant-numeric:tabular-nums}
+/* Date counter, on the map. */
+#clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;padding:7px 16px;border-radius:6px;background:var(--panel);text-align:center;white-space:nowrap;pointer-events:none;font:700 26px/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
+#clock small{display:block;font:600 17px/1.2 Georgia,serif;color:var(--gold)}
+@media (max-width:1150px) and (min-width:701px){#clock{left:14px;transform:none}}
+#card .when{font:700 15px/1.3 Georgia,serif;color:var(--gold);margin-top:3px}
 #slider{flex:1;min-width:60px;accent-color:var(--gold)}
 #chapters{display:flex;gap:2px;margin-top:8px}
 #chapters button{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11px;border:0;border-top:3px solid #555;border-radius:0;background:none;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -62,7 +66,8 @@ a{color:#8fc1ff}
 .reading #reader{display:block;position:absolute;top:0;right:0;bottom:var(--panelH);width:var(--cardW);box-sizing:border-box;z-index:5;border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;
   background:var(--bg);padding:14px 20px;font:16px/1.6 Georgia,serif}
 .reading #card,.reading #chapters,.reading #play,.reading #prev,.reading #next,.reading #slider,.reading #speed{display:none}
-.reading{--panelH:44px;--rightW:var(--cardW)}
+.reading #panel{display:none}
+.reading{--panelH:0px;--rightW:var(--cardW)}
 #readEdge{display:none;position:absolute;top:0;bottom:var(--panelH);right:calc(var(--cardW) - 6px);width:12px;z-index:6;cursor:col-resize;touch-action:none}
 .reading #readEdge{display:block}
 #reader:focus{outline:none}
@@ -94,8 +99,8 @@ a{color:#8fc1ff}
   #sheet{display:block;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain}
   #panel{position:static;height:auto;border:0;padding:0 14px 8px}
   #row{flex-wrap:wrap}
-  #clock{font-size:17px;min-width:0;flex:1}
-  #slider{flex-basis:100%;order:9}
+  #clock{top:50px;left:8px;transform:none;padding:4px 10px;font-size:17px}
+  #clock small{font-size:14px}
   #chapters button{font-size:0;padding:5px 0}
   #card{position:static;width:auto;border-radius:0;margin:0 0 8px;min-height:170px}
   #card h2{font-size:20px}
@@ -107,21 +112,19 @@ a{color:#8fc1ff}
   #tools{top:8px;right:8px}
   .reading #sheet{display:flex;flex-direction:column;overflow:hidden}
   .reading #side{display:none}
-  .reading #panel{flex:none}
   .reading #reader{position:static;flex:1;min-height:0;width:auto;border-radius:0;padding:4px 18px}
   .lay label,.cats button{min-height:32px}
 }
 </style>
 </head>
 <body>
-<div id="map"><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="clock" role="timer"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
   <div id="row">
     <button id="play" type="button">&#9654; Play</button>
     <button id="prev" type="button" aria-label="Previous event">&#9664;</button><button id="next" type="button" aria-label="Next event">&#9654;&#65038;</button>
-    <span id="clock"></span>
     <input id="slider" type="range" min="0" max="1000" value="0" aria-label="Story position">
     <button id="speed" type="button" aria-label="Playback speed">1×</button>
   </div>
@@ -178,7 +181,7 @@ a{color:#8fc1ff}
 // event gets time to be read.
 (function(){
 var C = Cesium;
-var READ_CPS = 34, MIN_HOP = 3.25;         // reading speed, characters a second; shortest event, s
+var READ_CPS = 34, MIN_HOP = 3.25, FIRST_D = 4;         // reading speed, characters a second; shortest event, s
 var TRAVEL_SHARE = 0.96;                   // share of an event's slot used to move time on
 var SPEEDS = [1, 2, 4, 0.5];
 var FLY_S = 1.8, TILT = -48;               // camera flight time, s; tilt, degrees
@@ -216,7 +219,7 @@ DATA.movements.forEach(function(m){ m.a = ms(m.start); m.b = ms(m.end); });
 // --- Story time -----------------------------------------------------
 
 var total = 0;
-events.forEach(function(e){ e.s = total; if(e.arrow_from){ e.close = e.arrow_from; } e.d = Math.max(e.close ? CLOSE_D : MIN_HOP, (e.title.length + e.text.length) / READ_CPS); total += e.d; });
+events.forEach(function(e){ e.s = total; if(e.arrow_from){ e.close = e.arrow_from; } e.d = Math.max(e.close ? CLOSE_D : MIN_HOP, (e.title.length + e.text.length) / READ_CPS); if(e === events[0]){ e.d = FIRST_D; } total += e.d; });
 function eventAt(s){ for(var i = events.length - 1; i > 0; i--){ if(events[i].s <= s){ return i; } } return 0; }
 
 // Where real time gets to while an event is told: the end of the journeys
@@ -409,8 +412,7 @@ function nameFirms(){
 }
 
 // Buildings from Overture Maps; those in the story are gold. They share
-// Cesium's background workers with the map tiles, so they wait until the
-// Earth has drawn, or the first visit would open on a black screen.
+// Cesium's background workers with the map tiles, so the Earth goes first.
 var BLOCKS_WAIT_MS = 8000, blocks = null;
 function addBlocks(){
   if(blocks){ return; }
@@ -448,7 +450,8 @@ function team(){
 // --- Playback -------------------------------------------------------
 
 var s = 0, told = -1, stage = 0, view = null, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
-var DATE = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
+var DAY = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'long', year:'numeric'});
+var TIME = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', hour:'2-digit', minute:'2-digit', hour12:false}), clockHtml = '';
 
 // Frame an event: look north at its point from `km` away. Panels cover part
 // of a desktop screen and a phone screen is narrow, so stand further back.
@@ -470,11 +473,13 @@ function viewOf(e){
   var p = DATA.places[e.close];
   return {lat:p.lat, lon:p.lon, km:Math.max(CLOSE_KM, (roof[e.close] || 0) * 5 / 1000)};
 }
+// "2 October 2018, about 13:25"; events known only by day or month say just that.
+function dated(e){ return e.when_text || DAY.format(new Date(e.t)) + ', ' + (e.about ? 'about ' : '') + TIME.format(new Date(e.t)); }
 function cite(id){ var x = DATA.sources[id]; if(!x.url){ return esc(x.title.split(/,| \(/)[0]); } return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title.split(/,| \(/)[0]) + '</a>'; }
 function tell(i, secs){
   told = i;
   var e = events[i];
-  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + (TAGS[e.kind] ? ' <b class="firm ' + e.kind + '">' + TAGS[e.kind] + '</b>' : '') + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
+  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + (TAGS[e.kind] ? ' <b class="firm ' + e.kind + '">' + TAGS[e.kind] + '</b>' : '') + '</div><div class="when">' + esc(dated(e)) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
   $('chapters').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-current', b.title === e.chapter); });
   stage = stageAt(e);
   preload(events[i + 1]);
@@ -500,7 +505,8 @@ function look(ids){ focus = {}; lead = ids ? ids[0] : ''; (ids || []).forEach(fu
 function setNow(t, label){
   now = t;
   viewer.clock.currentTime = jd(now);
-  $('clock').textContent = label || DATE.format(new Date(now)).replace(',', '');
+  var d = new Date(now), html = label ? esc(label) : DAY.format(d) + '<small>' + TIME.format(d) + '</small>';
+  if(html !== clockHtml){ $('clock').innerHTML = clockHtml = html; }
 }
 function seek(v, secs){
   s = Math.max(0, Math.min(total - 0.01, v));

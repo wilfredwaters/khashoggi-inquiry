@@ -1,5 +1,5 @@
 id,name,lat,lon,basis,footprint
-consulate,Saudi consulate,41.08595,29.01212,exact,yes
+consulate,Saudi consulate,41.08595,29.01212,exact,block
 residence,Consul General's residence,41.08745,29.01055,approx,
 wyndham,Wyndham Grand Levent,41.07727,29.01259,exact,yes
 movenpick,Mövenpick Hotel,41.08632,29.00641,approx,yes

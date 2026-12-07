@@ -46,6 +46,8 @@ def load():
     for row in rows("event"):
         cited, focus, arrow = row.pop("source"), row.pop("focus"), row.pop("arrow")
         row["arrow_from"], row["arrow_to"] = arrow.split(">") if arrow else (None, None)
+        if any(m["start"] == row["time"] and m["start_basis"] == "estimate" for m in rows("movement")):
+            row["about"] = "yes"
         eid = insert(db, "event", row)
         for p in focus.split(";"):   # every event must name what the camera shows
             insert(db, "event_focus", {"event_id": eid, "place_id": p})
