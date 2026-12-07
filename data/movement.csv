@@ -1,0 +1,31 @@
+id,kind,label,start,end,origin,dest,start_basis,end_basis,who,source,para
+jk-london,airline,Khashoggi to London,2018-09-28T14:40,2018-09-28T18:40,ataturk,london,report,estimate,khashoggi,un,77
+att-out,airline,Two consulate security attachés to Riyadh,2018-09-29T15:15,2018-09-29T19:00,ataturk,riyadh,report,estimate,,un,81
+sf263,airline,SF263: three of the team and two attachés,2018-10-01T12:45,2018-10-01T16:30,riyadh,ataturk,estimate,report,abahussain;alarifi;alzahrani,un,82
+to-wyndham,car,Three to the Wyndham,2018-10-01T16:55,2018-10-01T17:30,ataturk,wyndham,estimate,report,abahussain;alarifi;alzahrani,un,82
+asa-forest,car,Consular attaché to Belgrade Forest,2018-10-01T17:30,2018-10-01T18:15,consulate,forest,report,estimate,,un,82
+three-in,car,Three to the consulate,2018-10-01T18:50,2018-10-01T19:00,wyndham,consulate,estimate,report,abahussain;alarifi;alzahrani,un,82
+three-back,car,Three back to the Wyndham,2018-10-01T22:30,2018-10-01T22:40,consulate,wyndham,estimate,report,abahussain;alarifi;alzahrani,un,82
+jk-ist,airline,Khashoggi to Istanbul,2018-10-02T00:00,2018-10-02T03:50,london,ataturk,press,estimate,khashoggi,mee,
+sk2-in,jet,HZ-SK2: nine of the team,2018-10-01T23:50,2018-10-02T03:30,riyadh,ataturk,estimate,report,mutreb;tubaigy;almadani;alqahtani;alharbi;walshehri;talshehri;albalawi;balotaibi,un,86
+three-more,none,Three more by airliner (flight not known),2018-10-02T01:00,2018-10-02T01:45,riyadh,ataturk,estimate,press,kalotaibi;alhawsawi;albostani,mee,
+three-more-car,car,Three more to the Wyndham,2018-10-02T02:05,2018-10-02T02:40,ataturk,wyndham,estimate,estimate,kalotaibi;alhawsawi;albostani,mee,
+nine-hotel,car,Nine to the Mövenpick,2018-10-02T04:05,2018-10-02T04:50,ataturk,movenpick,estimate,report,mutreb;tubaigy;almadani;alqahtani;alharbi;walshehri;talshehri;albalawi;balotaibi,un,86
+nine-in,van,Nine to the consulate,2018-10-02T10:15,2018-10-02T10:30,movenpick,consulate,estimate,estimate,mutreb;tubaigy;almadani;alqahtani;alharbi;walshehri;talshehri;albalawi;balotaibi,un,90
+tenth-in,car,Alzahrani to the consulate,2018-10-02T10:15,2018-10-02T10:30,wyndham,consulate,estimate,estimate,alzahrani,un,90
+five-res,van,Five to the residence,2018-10-02T10:15,2018-10-02T10:32,wyndham,residence,estimate,estimate,abahussain;alarifi;kalotaibi;alhawsawi;albostani,un,90
+sk1-in,jet,HZ-SK1: reported empty,2018-10-02T13:47,2018-10-02T17:15,riyadh,ataturk,report,report,,un,103
+van-res,van,Consular van to the residence,2018-10-02T15:00,2018-10-02T15:02,consulate,residence,report,report,,un,97
+decoy-out,car,Taxi: Almadani in what appeared to be Khashoggi's clothes,2018-10-02T15:53,2018-10-02T16:13,consulate,mosque,report,report,almadani;alqahtani,un,98
+decoy-back,car,Taxi to Levent metro,2018-10-02T16:29,2018-10-02T17:05,mosque,metro,report,estimate,almadani;alqahtani,un,98
+decoy-hotel,walk,Back to the Mövenpick,2018-10-02T17:45,2018-10-02T18:09,metro,movenpick,estimate,report,almadani;alqahtani,un,98
+six-air,car,Six to the airport,2018-10-02T17:05,2018-10-02T17:55,residence,ataturk,estimate,estimate,mutreb;alharbi;balotaibi;walshehri;talshehri;albalawi,un,104
+sk1-cai,jet,HZ-SK1: six of the team,2018-10-02T18:30,2018-10-02T20:17,ataturk,cairo,report,tracking,mutreb;alharbi;balotaibi;walshehri;talshehri;albalawi,un;med,104
+tub-air,car,Tubaigy and two others to the airport,2018-10-02T18:55,2018-10-02T19:40,consulate,ataturk,estimate,report,tubaigy;alhawsawi;kalotaibi,un,105
+four-air,car,Four more to the airport,2018-10-02T19:40,2018-10-02T20:24,wyndham,ataturk,estimate,report,alzahrani;abahussain;alarifi;albostani,un,105
+sk2-dxb,jet,HZ-SK2: seven of the team,2018-10-02T22:54,2018-10-03T03:00,ataturk,dubai,report,estimate,tubaigy;alhawsawi;kalotaibi;alzahrani;abahussain;alarifi;albostani,un,105
+decoy-air,car,Last two to the airport,2018-10-02T23:20,2018-10-02T23:55,movenpick,ataturk,estimate,estimate,almadani;alqahtani,un,106
+tk144,airline,TK144: Almadani and Alqahtani,2018-10-03T01:25,2018-10-03T05:10,ataturk,riyadh,report,estimate,almadani;alqahtani,un,106
+sk2-ruh,jet,HZ-SK2 returns,2018-10-03T20:00,2018-10-03T21:50,dubai,riyadh,estimate,estimate,,un,105
+sk1-ruh,jet,HZ-SK1 returns,2018-10-03T23:29,2018-10-04T01:46,cairo,riyadh,report,tracking,,un;med,104
+jk-exile,airline,Khashoggi into exile (route not known),2017-09-01T12:00,2017-09-02T01:00,riyadh,washington,estimate,estimate,khashoggi,un,72

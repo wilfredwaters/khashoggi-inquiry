@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thirteen Fifteen: The Killing of Jamal Khashoggi</title>
+<meta name="description" content="A 3D replay of the killing of Jamal Khashoggi from the UN inquiry: the jets, the taxis, the body double, the cover-up and the search.">
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/';</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script src="data.js"></script>
+<style>
+:root{--bg:#0f1114;--fg:#eceae4;--muted:#a3a7ad;--line:#33373d;--panel:rgba(15,17,20,.93);--gold:#ffb703;--panelH:84px;--mapH:50svh}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
+#map{position:absolute;inset:0 0 var(--panelH) 0}
+#map .cesium-viewer-bottom{font-size:10px}
+#sheet{display:contents}
+#grab{display:none}
+button{font:13px sans-serif;padding:6px 11px;border:1px solid #666;border-radius:6px;background:#23272d;color:var(--fg);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+a{color:#8fc1ff}
+.l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.lbl{color:var(--muted)}
+#panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);box-sizing:border-box;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px}
+#row{display:flex;align-items:center;gap:10px}
+#clock{font:700 20px/1 Georgia,serif;min-width:225px;font-variant-numeric:tabular-nums}
+#slider{flex:1;min-width:60px;accent-color:var(--gold)}
+#chapters{display:flex;gap:2px;margin-top:8px}
+#chapters button{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11px;border:0;border-top:3px solid #555;border-radius:0;background:none;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chapters button[aria-current="true"]{border-color:var(--gold);color:var(--fg)}
+/* The story card: what is happening now. */
+#card{position:absolute;right:14px;bottom:calc(var(--panelH) + 26px);width:var(--cardW,380px);box-sizing:border-box;z-index:5;background:var(--panel);border-left:4px solid var(--gold);border-radius:4px;padding:12px 16px}
+#card h2{font:700 23px/1.15 Georgia,serif;margin:2px 0 6px}
+#card p{margin:0 0 6px;font-size:15px}
+#card .src{font-size:12px}
+#cardEdge{position:absolute;top:0;bottom:0;left:-8px;width:12px;cursor:col-resize;touch-action:none}
+#side{position:absolute;top:10px;left:10px;bottom:calc(var(--panelH) + 10px);width:var(--sideW,310px);z-index:5;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
+#title{flex:none;height:var(--topH,55%);overflow:auto;padding:10px 12px;box-sizing:border-box}
+#title h1{font:700 20px/1.15 Georgia,serif;margin:0 0 4px}
+#title .sub{margin:0 0 8px;font-size:12px;color:var(--muted)}
+#split{flex:none;height:10px;cursor:row-resize;touch-action:none;border:solid var(--line);border-width:1px 0;background:linear-gradient(var(--muted),var(--muted)) center/36px 3px no-repeat}
+#edge{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:col-resize;touch-action:none}
+#team{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+#team div.p{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;border-bottom:1px solid #22262b}
+#team .mv{color:var(--gold)}
+.lay label{display:flex;gap:7px;align-items:center;min-height:26px;font-size:13px;cursor:pointer}
+.lay input{flex:none;width:16px;height:16px;margin:0}
+.lay .cats{margin:0 0 4px 23px;display:grid;gap:3px}
+.lay label:has(input:not(:checked))+.cats{display:none}
+.cats button{display:flex;gap:8px;align-items:center;padding:1px 0;border:0;background:none;font-size:12px;text-align:left}
+.cats button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.sw{flex:none;width:18px;height:4px;border-radius:2px}
+#tools{position:absolute;top:10px;right:14px;z-index:5;display:flex;gap:6px}
+#follow[aria-pressed="true"]{background:var(--gold);color:#111;border-color:var(--gold)}
+#note{position:absolute;top:52px;right:14px;z-index:6;max-width:260px;background:#fff;color:#222;padding:8px 10px;border-radius:6px;font-size:13px}
+#note[hidden]{display:none}
+#about{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px}
+#about .box{background:var(--bg);border:1px solid var(--line);max-width:680px;max-height:85vh;overflow:auto;border-radius:10px;padding:18px 22px}
+#about h2{font:700 20px Georgia,serif;margin:0 0 8px}#about h3{font-size:15px;margin:16px 0 4px}
+/* Phone: map on top, a grab bar, then everything else in one scrolling sheet. */
+@media (max-width:700px){
+  html,body{overflow:hidden}
+  body{display:flex;flex-direction:column;height:100svh}
+  #map{position:relative;inset:auto;flex:none;height:var(--mapH)}
+  #grab{display:flex;flex:none;justify-content:center;align-items:center;min-height:30px;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);touch-action:none}
+  #grab span{width:40px;height:5px;border-radius:3px;background:#9a9aa2}
+  #sheet{display:block;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain}
+  #panel{position:static;height:auto;border:0;padding:0 14px 8px}
+  #row{flex-wrap:wrap}
+  #clock{font-size:17px;min-width:0;flex:1}
+  #slider{flex-basis:100%;order:9}
+  #chapters button{font-size:0;padding:5px 0}
+  #card{position:static;width:auto;border-radius:0;margin:0 0 8px;min-height:170px}
+  #card h2{font-size:20px}
+  #cardEdge,#split,#edge{display:none}
+  #side{position:static;width:auto;border:0;border-radius:0}
+  #title{height:auto;overflow:visible}
+  #team{overflow:visible;padding-bottom:30px}
+  #tools{top:8px;right:8px}
+  .lay label,.cats button{min-height:32px}
+}
+</style>
+</head>
+<body>
+<div id="map"><div id="tools"><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
+<button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
+<div id="sheet">
+<div id="panel">
+  <div id="row">
+    <button id="play" type="button">&#9654; Play</button>
+    <button id="prev" type="button" aria-label="Previous event">&#9664;</button><button id="next" type="button" aria-label="Next event">&#9654;&#65038;</button>
+    <span id="clock"></span>
+    <input id="slider" type="range" min="0" max="1000" value="0" aria-label="Story position">
+    <button id="speed" type="button" aria-label="Playback speed">1×</button>
+  </div>
+  <div id="chapters" role="group" aria-label="Chapters"></div>
+</div>
+<div id="card" aria-live="polite"><div id="cardEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the story card" tabindex="0"></div><div id="cardIn"></div></div>
+<div id="side">
+  <div id="title">
+    <h1>Thirteen Fifteen: The Killing of Jamal Khashoggi</h1>
+    <p class="sub">A replay of the UN inquiry and later reporting. At 13:15 on 2 October 2018 he walked into the Saudi consulate in Istanbul. Content warning: murder.</p>
+    <div id="key"></div>
+    <button id="aboutBtn" type="button">About and sources</button>
+  </div>
+  <div id="split" role="separator" aria-orientation="horizontal" aria-label="Drag to share the panel between its two sections" tabindex="0"></div>
+  <div id="team"><div class="l">The fifteen: last known place</div><div id="teamIn"></div></div>
+  <div id="edge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the panel" tabindex="0"></div>
+</div>
+</div>
+
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutH"><div class="box">
+  <h2 id="aboutH">About this replay</h2>
+  <p>It follows the UN Special Rapporteur Agnès Callamard's inquiry (2019), paragraph by paragraph, with later reporting where it adds a place. The killing itself is not shown.</p>
+  <h3>What is known and what is drawn</h3>
+  <ul>
+    <li>All times are Istanbul time, the same as Riyadh's. Where sources differ, the UN report's time is used.</li>
+    <li>The report often gives only one end of a journey. A solid line has both its times from a source. A dashed line has at least one time estimated by us from a typical journey.</li>
+    <li><b>No route is the actual route.</b> Flights are drawn as the shortest path, cars by today's road directions.</li>
+    <li>Approximate places: the Consul General's residence, the Mövenpick, the forest, the Yalova farmhouse and places shown only as a city.</li>
+    <li>Vehicles are drawn far larger than life so you can see them. Car and airliner models are generic; both jets are reported to be Gulfstreams.</li>
+    <li>Gray blocks are today's buildings from OpenStreetMap. Height is the building's real height where recorded, otherwise its floors or 8 m. The consulate is gold.</li>
+  </ul>
+  <h3>The people named</h3>
+  <p>The fifteen are named in the UN report, from Turkish and other sources. Being named is not a conviction. Saudi Arabia tried eleven people in secret, convicted eight and did not publish their names. The Crown Prince denies ordering the killing.</p>
+  <h3>Sources</h3><ul id="srcList"></ul>
+  <p>Built on the engine and 3D models of <a href="https://github.com/bilawalsidhu/gods-eye-view">God's Eye View</a> by Bilawal Sidhu (MIT license); not affiliated with it. CesiumJS. Imagery: Esri, Maxar, Earthstar Geographics. Buildings and roads: © OpenStreetMap contributors, routed with OSRM.</p>
+  <p><button id="closeAbout" type="button">Close</button></p>
+</div></div>
+
+<script>
+// A spatial replay driven by one story position, s (seconds of playback).
+//
+//   s --> event being told + real time t --> Cesium clock --> vehicles move
+//                          |--> card, chapter, camera, where each man is
+//
+// Hours and years between events are squeezed or stretched so that every
+// event gets time to be read.
+(function(){
+var C = Cesium;
+var READ_CPS = 17, MIN_HOP = 6.5;          // reading speed, characters a second; shortest event, s
+var TRAVEL_SHARE = 0.96;                   // share of an event's slot used to move time on
+var SPEEDS = [1, 2, 4];
+var FLY_S = 2.6, TILT = -48;               // camera flight time, s; tilt, degrees
+var TILT_FAR = -72, FAR_KM = 300;          // look more steeply down on long flights
+var CRUISE_M = 11000, STEPS = 60;          // flights: cruise height and samples
+var SNAPS = [0.3, 0.5, 0.8], MAP_MIN = 0.15, MAP_MAX = 0.9, TAP_PX = 6, PHONE_PX = 700;
+var SIDE_MIN = 240, SIDE_MAX = 620, SECTION_MIN = 80, NUDGE = 20;
+var ZONE = '+03:00';
+
+var KINDS = {
+  jet:{name:'The two jets (Sky Prime)', col:'#ffb703', model:'glf4', px:74},
+  airline:{name:'Airliners', col:'#7cc6fe', model:'a333', px:64},
+  car:{name:'Cars and taxis', col:'#ff6b6b', model:'car', px:38},
+  van:{name:'Vans', col:'#f15bb5', model:'van', px:42},
+  walk:{name:'On foot or unknown', col:'#9ef01a', px:0}};
+var BASIS = {report:'UN report', press:'press', tracking:'flight tracking', estimate:'our estimate'};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function phone(){ return window.innerWidth <= PHONE_PX; }
+function ms(t){ return Date.parse(t + ':00' + ZONE); }
+function jd(t){ return C.JulianDate.fromDate(new Date(t)); }
+
+var events = DATA.events, moves = DATA.movements.filter(function(m){ return m.kind !== 'none'; });
+var off = {};
+events.forEach(function(e){ e.t = ms(e.time); });
+DATA.movements.forEach(function(m){ m.a = ms(m.start); m.b = ms(m.end); });
+
+// --- Story time -----------------------------------------------------
+
+var total = 0;
+events.forEach(function(e){ e.s = total; e.d = Math.max(MIN_HOP, (e.title.length + e.text.length) / READ_CPS); total += e.d; });
+function eventAt(s){ for(var i = events.length - 1; i > 0; i--){ if(events[i].s <= s){ return i; } } return 0; }
+
+// Where real time gets to while an event is told: the end of the journeys
+// that set off with it, and of any that overlap them, so a two-minute drive
+// fills its slot. With none, the journeys already under way. Never past the
+// next event.
+function until(i){
+  var e = events[i], next = i + 1 < events.length ? events[i + 1].t : e.t, end = e.t;
+  DATA.movements.forEach(function(m){ if(m.a >= e.t && m.a <= end){ end = Math.max(end, m.b); } });   // sorted by start
+  if(end === e.t){ DATA.movements.forEach(function(m){ if(m.a < next && m.b > end){ end = m.b; } }); }
+  return Math.min(next, end);
+}
+events.forEach(function(e, i){ e.u = until(i); });
+function timeAt(s){
+  var e = events[eventAt(s)], f = Math.min(1, (s - e.s) / (e.d * TRAVEL_SHARE));
+  return e.t + (e.u - e.t) * f;
+}
+
+// --- Globe ----------------------------------------------------------
+
+C.Ion.defaultAccessToken = undefined;
+var viewer = new C.Viewer('map', {baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+    url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel:19,
+    credit:new C.Credit('Imagery: Esri, Maxar, Earthstar Geographics', true)})),
+  animation:false, timeline:false, baseLayerPicker:false, geocoder:false, homeButton:false, sceneModePicker:false,
+  navigationHelpButton:false, fullscreenButton:false, infoBox:false, selectionIndicator:false, requestRenderMode:false});
+viewer.clock.shouldAnimate = false;
+// Ground haze blanked the whole globe on an M2 Mac (Cesium 1.135), so it is off.
+viewer.scene.globe.showGroundAtmosphere = false;
+viewer.scene.fog.enabled = false;
+// Light comes from the viewer, so night flights are not black on black.
+viewer.scene.light = new C.DirectionalLight({direction:C.Cartesian3.clone(viewer.camera.directionWC), intensity:3});
+viewer.scene.preRender.addEventListener(function(sc){ C.Cartesian3.clone(sc.camera.directionWC, sc.light.direction); });
+viewer.scene.globe.baseColor = C.Color.fromCssColorString('#1a2430');
+viewer.scene.screenSpaceCameraController.minimumZoomDistance = 120;
+
+var CITY_M = 250000;                       // street journeys show only from nearer than this
+function at(place, h){ var p = DATA.places[place]; return C.Cartesian3.fromDegrees(p.lon, p.lat, h || 0); }
+
+// Samples along a journey: great circle with a climb and descent for
+// flights, the road line for cars (even speed along its length).
+function track(m){
+  var pts = [], a = DATA.places[m.origin], b = DATA.places[m.dest];
+  if(m.kind === 'jet' || m.kind === 'airline'){
+    var g = new C.EllipsoidGeodesic(C.Cartographic.fromDegrees(a.lon, a.lat), C.Cartographic.fromDegrees(b.lon, b.lat));
+    for(var i = 0; i <= STEPS; i++){
+      var f = i / STEPS, c = g.interpolateUsingFraction(f);
+      pts.push([f, C.Cartesian3.fromRadians(c.longitude, c.latitude, CRUISE_M * Math.min(1, f * 7, (1 - f) * 7) + 3)]);
+    }
+    return pts;
+  }
+  var line = DATA.geo.routes[m.origin + '>' + m.dest].map(function(p){ return C.Cartesian3.fromDegrees(p[0], p[1], 2); }), run = [0];
+  for(var j = 1; j < line.length; j++){ run.push(run[j - 1] + C.Cartesian3.distance(line[j], line[j - 1])); }
+  line.forEach(function(p, k){ if(!k || run[k] > run[k - 1]){ pts.push([run[k] / run[run.length - 1], p]); } });
+  return pts;
+}
+
+var TURN = C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z, Math.PI);   // the models' noses point along -X
+moves.forEach(function(m){
+  var k = KINDS[m.kind], col = C.Color.fromCssColorString(k.col), pts = track(m), pos = new C.SampledPositionProperty();
+  pts.forEach(function(p){ pos.addSample(jd(m.a + (m.b - m.a) * p[0]), p[1]); });
+  var facing = new C.VelocityOrientationProperty(pos), sure = m.start_basis !== 'estimate' && m.end_basis !== 'estimate';
+  var flies = m.kind === 'jet' || m.kind === 'airline', near = flies ? undefined : new C.DistanceDisplayCondition(0, CITY_M);
+  var ink = sure ? col : new C.PolylineDashMaterialProperty({color:col, dashLength:14});
+
+  m.ents = [viewer.entities.add({
+    availability:new C.TimeIntervalCollection([new C.TimeInterval({start:jd(m.a), stop:jd(m.b)})]), position:pos,
+    orientation:new C.CallbackProperty(function(t, r){ var q = facing.getValue(t); return q && C.Quaternion.multiply(q, TURN, r || new C.Quaternion()); }, false),
+    model:k.model ? {uri:'models/' + k.model + '.glb', distanceDisplayCondition:near, minimumPixelSize:k.px, maximumScale:90000, color:C.Color.WHITE, silhouetteColor:col, silhouetteSize:1.5} : undefined,
+    point:k.model ? undefined : {pixelSize:12, color:col, outlineColor:C.Color.BLACK, outlineWidth:2, disableDepthTestDistance:Infinity},
+    path:{leadTime:0, trailTime:1e9, width:4, material:ink, distanceDisplayCondition:near},
+    label:text(m.label, {col:k.col, up:-30, near:near})})];
+
+  // The finished journey stays as a faint line for the rest of that day's story.
+  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:2, material:sure ? col.withAlpha(0.45) : new C.PolylineDashMaterialProperty({color:col.withAlpha(0.45), dashLength:14}),
+    show:new C.CallbackProperty(function(){ return now > m.b && now < m.b + 20 * 3600e3 && !off.trails; }, false)}}));
+});
+
+function text(s, o){
+  return {text:s, font:'600 14px sans-serif', fillColor:C.Color.fromCssColorString(o.col || '#fff'), outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
+    verticalOrigin:C.VerticalOrigin.BOTTOM, pixelOffset:new C.Cartesian2(0, o.up), disableDepthTestDistance:Infinity, distanceDisplayCondition:o.near, show:o.show === undefined ? true : o.show};
+}
+
+// Places: city pins show from far off, Istanbul sites from close by.
+// How far off each Istanbul site is still labeled, m; the rest crowd the consulate.
+var SEEN = {ataturk:400000, yalova:400000, forest:400000, consulate:400000, mosque:60000, metro:24000};
+var FAR = {riyadh:1, cairo:1, dubai:1, london:1, washington:1, montreal:1, arkansas:1, ankara:1};
+Object.keys(DATA.places).forEach(function(id){
+  var p = DATA.places[id], range = FAR[id] ? new C.DistanceDisplayCondition(80000, 3e7) : new C.DistanceDisplayCondition(0, SEEN[id] || 4500);
+  var l = text(p.name, {up:-9, near:range});
+  l.text = new C.CallbackProperty(function(){ var n = here[id] || 0; return p.name + (n ? '\n' + n + ' of the fifteen' : ''); }, false);
+  p.ent = viewer.entities.add({position:at(id, 4), label:l,
+    point:{pixelSize:9, color:id === 'consulate' ? C.Color.fromCssColorString('#ffb703') : C.Color.WHITE, outlineColor:C.Color.BLACK, outlineWidth:2, distanceDisplayCondition:range, disableDepthTestDistance:Infinity}});
+});
+// Istanbul needs a name on the long flights, when its sites are hidden.
+viewer.entities.add({position:at('consulate'), label:text('Istanbul', {up:-9, near:new C.DistanceDisplayCondition(400000, 3e7)}), point:{pixelSize:9, color:C.Color.fromCssColorString('#ffb703'), distanceDisplayCondition:new C.DistanceDisplayCondition(400000, 3e7), disableDepthTestDistance:Infinity}});
+
+// Labels draw over the ground, so hide cities on the far side of the Earth.
+viewer.scene.preRender.addEventListener(function(sc){
+  var eye = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, sc.camera.positionWC);
+  Object.keys(FAR).forEach(function(id){ DATA.places[id].ent.show = !off.places && eye.isPointVisible(at(id, 4)); });
+});
+
+function inside(p, x, y){
+  var hit = false;
+  for(var i = 0, j = p.length - 2; i < p.length; j = i, i += 2){
+    if((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]){ hit = !hit; }
+  }
+  return hit;
+}
+var blocks = viewer.scene.primitives.add(new C.Primitive({asynchronous:true, appearance:new C.PerInstanceColorAppearance({translucent:true, closed:true}),
+  geometryInstances:DATA.geo.buildings.map(function(b){
+    var gold = inside(b.p, DATA.places.consulate.lon, DATA.places.consulate.lat);
+    return new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(b.p)), extrudedHeight:b.h, height:0, vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
+      attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(gold ? C.Color.fromCssColorString('#ffb703').withAlpha(0.85) : C.Color.fromCssColorString('#c8ccd2').withAlpha(0.55))}});
+  })}));
+
+// --- Where each man is ----------------------------------------------
+
+var now = events[0].t, here = {};
+function whereIs(p){
+  var last = null;
+  DATA.movements.forEach(function(m){ if(m.who.indexOf(p.id) >= 0 && m.a <= now){ last = m; } });
+  if(!last){ return {at:null, text:'Saudi Arabia'}; }
+  if(now < last.b){ return {at:null, moving:true, text:last.kind === 'jet' ? last.label.split(':')[0] : 'To ' + DATA.places[last.dest].name}; }
+  return {at:last.dest, text:DATA.places[last.dest].name};
+}
+function team(){
+  here = {};
+  $('teamIn').innerHTML = DATA.people.map(function(p){
+    var w = whereIs(p);
+    if(w.at){ here[w.at] = (here[w.at] || 0) + 1; }
+    return '<div class="p" title="' + esc(p.role) + '"><span>' + esc(p.name) + '</span><span class="' + (w.moving ? 'mv' : 'lbl') + '">' + esc(w.text) + '</span></div>';
+  }).join('');
+}
+
+// --- Playback -------------------------------------------------------
+
+var s = 0, told = -1, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
+var DATE = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
+
+// Frame an event: look north at its point from `km` away. Panels cover part
+// of a desktop screen and a phone screen is narrow, so stand further back.
+function frame(e, secs){
+  var far = e.km >= FAR_KM, back = phone() ? 1.5 : 1.15;
+  // On desktop, aim a little southeast so the story card covers less.
+  var shift = phone() ? 0 : e.km / 1000;
+  viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(e.lon + shift * 1.3, e.lat - shift * 0.9), 1),
+    {duration:secs, offset:new C.HeadingPitchRange(0, C.Math.toRadians(far ? TILT_FAR : TILT), e.km * 1000 * back)});
+}
+
+function cite(id){ var x = DATA.sources[id]; return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title.split(/,| \(/)[0]) + '</a>'; }
+function tell(i, secs){
+  told = i;
+  var e = events[i];
+  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
+  $('chapters').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-current', b.title === e.chapter); });
+  if(follow){ frame(e, secs); }
+}
+function seek(v, secs){
+  s = Math.max(0, Math.min(total - 0.01, v));
+  now = timeAt(s);
+  viewer.clock.currentTime = jd(now);
+  var i = eventAt(s), e = events[i];
+  if(i !== told){ tell(i, secs === undefined ? FLY_S : secs); team(); }
+  $('clock').textContent = e.when_text || DATE.format(new Date(now)).replace(',', '');
+  $('slider').value = s / total * 1000;
+}
+function setPlay(on){ playing = on; $('play').innerHTML = on ? '&#10074;&#10074; Pause' : '&#9654; Play'; }
+
+viewer.scene.preUpdate.addEventListener(function(){
+  var t = performance.now(), dt = Math.min(0.1, (t - lastTick) / 1000);
+  lastTick = t;
+  if(!playing){ return; }
+  if(s + dt * SPEEDS[speed] >= total - 0.02){ setPlay(false); return; }
+  seek(s + dt * SPEEDS[speed]);
+  if(t - teamAt > 500){ teamAt = t; team(); }
+});
+
+$('play').onclick = function(){ if(!playing && s > total - 0.1){ seek(0); } setPlay(!playing); };
+$('prev').onclick = function(){ seek(events[Math.max(0, told - 1)].s); };
+$('next').onclick = function(){ seek(events[Math.min(events.length - 1, told + 1)].s); };
+$('speed').onclick = function(){ speed = (speed + 1) % SPEEDS.length; this.textContent = SPEEDS[speed] + '×'; };
+$('slider').oninput = function(){ setPlay(false); seek(this.value / 1000 * total); team(); };
+
+// Moving the camera by hand stops it following the story.
+function setFollow(on){ follow = on; $('follow').setAttribute('aria-pressed', on); if(on){ frame(events[told], FLY_S); } }
+$('follow').onclick = function(){ setFollow(!follow); };
+['pointerdown', 'wheel'].forEach(function(t){ viewer.canvas.addEventListener(t, function(){ if(follow){ viewer.camera.cancelFlight(); setFollow(false); } }, {passive:true}); });
+
+$('chapters').innerHTML = Array.from(new Set(events.map(function(e){ return e.chapter; }))).map(function(c){ return '<button type="button" title="' + esc(c) + '" aria-label="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
+$('chapters').onclick = function(e){ var c = e.target.title; if(c){ seek(events.filter(function(x){ return x.chapter === c; })[0].s); } };
+
+// --- Layer list -----------------------------------------------------
+
+function layer(k, name, cats){ return '<div class="lay"><label><input type="checkbox" data-layer="' + k + '" checked><span>' + name + '</span></label>' + (cats ? '<div class="cats">' + cats + '</div>' : '') + '</div>'; }
+$('key').innerHTML = layer('moves', 'Journeys (dashed: a time is estimated)', Object.keys(KINDS).map(function(k){
+    return '<button type="button" data-k="' + k + '" aria-pressed="true"><i class="sw" style="background:' + KINDS[k].col + '"></i><span>' + KINDS[k].name + '</span></button>'; }).join(''))
+  + layer('trails', 'Finished journeys') + layer('labels', 'Labels') + layer('places', 'Places') + layer('blocks', 'Buildings');
+function apply(){
+  moves.forEach(function(m){ var on = !off.moves && !off[m.kind]; m.ents.forEach(function(x){ x.show = on; }); m.ents[0].label.show = !off.labels; });
+  Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.show = !off.places; DATA.places[k].ent.label.show = !off.labels; });
+  blocks.show = !off.blocks;
+}
+$('key').onchange = function(e){ off[e.target.dataset.layer] = !e.target.checked; apply(); };
+$('key').onclick = function(e){ var b = e.target.closest('button'); if(b){ off[b.dataset.k] = !off[b.dataset.k]; b.setAttribute('aria-pressed', !off[b.dataset.k]); apply(); } };
+
+// --- My location ----------------------------------------------------
+
+var meDot = null;
+function say(t){ $('note').textContent = t; $('note').hidden = false; setTimeout(function(){ $('note').hidden = true; }, 7000); }
+$('me').onclick = function(){
+  if(!navigator.geolocation){ say('Could not get your location.'); return; }
+  navigator.geolocation.getCurrentPosition(function(p){
+    setPlay(false); setFollow(false);
+    var c = C.Cartesian3.fromDegrees(p.coords.longitude, p.coords.latitude, 5);
+    if(meDot){ viewer.entities.remove(meDot); }
+    meDot = viewer.entities.add({position:c, point:{pixelSize:14, color:C.Color.fromCssColorString('#1a73e8'), outlineColor:C.Color.WHITE, outlineWidth:3, disableDepthTestDistance:Infinity}});
+    frame({lon:p.coords.longitude, lat:p.coords.latitude, km:4}, FLY_S);
+    say('You are here. Press Follow story to go back.');
+  }, function(e){ say(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser and device settings.' : 'Could not get your location. Try again, or move near a window.'); }, {enableHighAccuracy:true, timeout:15000});
+};
+
+// --- Resizing -------------------------------------------------------
+
+function handle(id, axis, sign, size, set){
+  var h = $(id), from = null;
+  h.addEventListener('pointerdown', function(e){ h.setPointerCapture(e.pointerId); from = {at:e[axis], px:size()}; });
+  h.addEventListener('pointermove', function(e){ if(from){ set(from.px + sign * (e[axis] - from.at)); } });
+  h.addEventListener('pointerup', function(){ from = null; });
+  h.addEventListener('keydown', function(e){ var d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if(d){ e.preventDefault(); set(size() + sign * d * NUDGE); } });
+}
+function setter(name, lo, hi){ return function(px){ document.documentElement.style.setProperty(name, Math.max(lo, Math.min(hi(), px)) + 'px'); }; }
+function wide(){ return Math.min(SIDE_MAX, window.innerWidth / 2 - 40); }
+handle('edge', 'clientX', 1, function(){ return $('side').offsetWidth; }, setter('--sideW', SIDE_MIN, wide));
+handle('cardEdge', 'clientX', -1, function(){ return $('card').offsetWidth; }, setter('--cardW', SIDE_MIN, wide));
+handle('split', 'clientY', 1, function(){ return $('title').offsetHeight; }, setter('--topH', SECTION_MIN, function(){ return $('side').clientHeight - SECTION_MIN; }));
+
+var grab = $('grab'), drag = null, snap = 1;
+function setMapH(px){ var vh = window.innerHeight; document.documentElement.style.setProperty('--mapH', Math.max(vh * MAP_MIN, Math.min(vh * MAP_MAX, px)) + 'px'); }
+grab.addEventListener('pointerdown', function(e){ grab.setPointerCapture(e.pointerId); drag = {y:e.clientY, h:$('map').offsetHeight, moved:false}; });
+grab.addEventListener('pointermove', function(e){ if(!drag){ return; } var dy = e.clientY - drag.y; drag.moved = drag.moved || Math.abs(dy) > TAP_PX; if(drag.moved){ setMapH(drag.h + dy); } });
+grab.addEventListener('pointerup', function(){ if(drag && !drag.moved){ snap = (snap + 1) % SNAPS.length; setMapH(window.innerHeight * SNAPS[snap]); } drag = null; });
+
+// --- About and start ------------------------------------------------
+
+$('srcList').innerHTML = Object.values(DATA.sources).map(function(x){ return '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a></li>'; }).join('');
+$('aboutBtn').onclick = function(){ $('about').style.display = 'flex'; };
+$('closeAbout').onclick = function(){ $('about').style.display = 'none'; };
+$('about').onclick = function(e){ if(e.target === this){ this.style.display = 'none'; } };
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ $('about').style.display = 'none'; } });
+
+// index.html#19.5 opens halfway through the 20th event.
+var from = parseFloat(location.hash.slice(1)), first = events[Math.floor(from)];
+seek(first ? first.s + first.d * (from % 1) : 0, 0);
+team();
+})();
+</script>
+</body>
+</html>
