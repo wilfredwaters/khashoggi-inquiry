@@ -50,6 +50,24 @@ a{color:#8fc1ff}
 .cats button{display:flex;gap:8px;align-items:center;padding:1px 0;border:0;background:none;font-size:12px;text-align:left}
 .cats button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
 .sw{flex:none;width:18px;height:4px;border-radius:2px}
+/* Reading mode: the UN report scrolls, and scrolling drives the map. */
+#reader{display:none}
+.reading #reader{display:block;position:absolute;top:52px;right:14px;bottom:calc(var(--panelH) + 14px);width:var(--cardW,400px);box-sizing:border-box;z-index:5;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--panel);border-radius:6px;padding:14px 20px;font:16px/1.6 Georgia,serif}
+.reading #card,.reading #chapters,.reading #play,.reading #prev,.reading #next,.reading #slider,.reading #speed{display:none}
+.reading{--panelH:44px}
+#reader:focus{outline:none}
+#reader h2{font:700 19px/1.25 Georgia,serif;margin:28px 0 10px;color:var(--gold)}
+#reader p{margin:0 0 16px}
+#reader .no{font:600 11px sans-serif;color:var(--muted);margin-right:6px}
+#reader [data-c]{color:#b9bcc1;transition:color .3s}
+#reader [data-c].on{color:#fff;box-shadow:-3px 0 0 var(--gold);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding-left:6px}
+#reader summary{cursor:pointer;font:600 13px sans-serif;color:#ff9c9c;margin-bottom:8px}
+#reader .intro{font:13px/1.5 sans-serif;color:var(--muted)}
+#reader .end{height:60%}
+#modes{display:flex}
+#modes button:first-child{border-radius:6px 0 0 6px}#modes button:last-child{border-radius:0 6px 6px 0;border-left:0}
+#modes button[aria-pressed="true"]{background:#eceae4;color:#111}
 #tools{position:absolute;top:10px;right:14px;z-index:5;display:flex;gap:6px}
 #follow[aria-pressed="true"]{background:var(--gold);color:#111;border-color:var(--gold)}
 #note{position:absolute;top:52px;right:14px;z-index:6;max-width:260px;background:#fff;color:#222;padding:8px 10px;border-radius:6px;font-size:13px}
@@ -77,12 +95,16 @@ a{color:#8fc1ff}
   #title{height:auto;overflow:visible}
   #team{overflow:visible;padding-bottom:30px}
   #tools{top:8px;right:8px}
+  .reading #sheet{display:flex;flex-direction:column;overflow:hidden}
+  .reading #side{display:none}
+  .reading #panel{flex:none}
+  .reading #reader{position:static;flex:1;min-height:0;width:auto;border-radius:0;padding:4px 18px}
   .lay label,.cats button{min-height:32px}
 }
 </style>
 </head>
 <body>
-<div id="map"><div id="tools"><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
@@ -96,6 +118,7 @@ a{color:#8fc1ff}
   <div id="chapters" role="group" aria-label="Chapters"></div>
 </div>
 <div id="card" aria-live="polite"><div id="cardEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the story card" tabindex="0"></div><div id="cardIn"></div></div>
+<div id="reader" tabindex="0" aria-label="The UN report. Scrolling it moves the map."></div>
 <div id="side">
   <div id="title">
     <h1>Thirteen Fifteen: The Killing of Jamal Khashoggi</h1>
@@ -121,6 +144,8 @@ a{color:#8fc1ff}
     <li>Vehicles are drawn far larger than life so you can see them. Car and airliner models are generic; both jets are reported to be Gulfstreams.</li>
     <li>Gray blocks are today's buildings from OpenStreetMap. Height is the building's real height where recorded, otherwise its floors or 8 m. The consulate is gold.</li>
   </ul>
+  <h3>UN report view</h3>
+  <p>The full text of the inquiry's timeline, paragraphs 68 to 161, without its footnotes and tables. Scroll and the map follows the line you are reading, forward or back. Transcripts of the recordings are folded; open them if you choose. The report is in the public domain, as UN documents issued under a symbol are.</p>
   <h3>The people named</h3>
   <p>The fifteen are named in the UN report, from Turkish and other sources. Being named is not a conviction. Saudi Arabia tried eleven people in secret, convicted eight and did not publish their names. The Crown Prince denies ordering the killing.</p>
   <h3>Sources</h3><ul id="srcList"></ul>
@@ -309,12 +334,13 @@ function team(){
 
 // --- Playback -------------------------------------------------------
 
-var s = 0, told = -1, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
+var s = 0, told = -1, view = null, playing = false, speed = 0, follow = true, lastTick = 0, teamAt = 0;
 var DATE = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
 
 // Frame an event: look north at its point from `km` away. Panels cover part
 // of a desktop screen and a phone screen is narrow, so stand further back.
 function frame(e, secs){
+  view = e;
   var far = e.km >= FAR_KM, back = phone() ? 1.5 : 1.15;
   // On desktop, aim a little southeast so the story card covers less.
   var shift = phone() ? 0 : e.km / 1000;
@@ -328,15 +354,18 @@ function tell(i, secs){
   var e = events[i];
   $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
   $('chapters').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-current', b.title === e.chapter); });
-  if(follow){ frame(e, secs); }
+  if(follow){ frame(e, secs); } else { view = e; }
+}
+function setNow(t, label){
+  now = t;
+  viewer.clock.currentTime = jd(now);
+  $('clock').textContent = label || DATE.format(new Date(now)).replace(',', '');
 }
 function seek(v, secs){
   s = Math.max(0, Math.min(total - 0.01, v));
-  now = timeAt(s);
-  viewer.clock.currentTime = jd(now);
   var i = eventAt(s), e = events[i];
+  setNow(timeAt(s), e.when_text);
   if(i !== told){ tell(i, secs === undefined ? FLY_S : secs); team(); }
-  $('clock').textContent = e.when_text || DATE.format(new Date(now)).replace(',', '');
   $('slider').value = s / total * 1000;
 }
 function setPlay(on){ playing = on; $('play').innerHTML = on ? '&#10074;&#10074; Pause' : '&#9654; Play'; }
@@ -357,12 +386,72 @@ $('speed').onclick = function(){ speed = (speed + 1) % SPEEDS.length; this.textC
 $('slider').oninput = function(){ setPlay(false); seek(this.value / 1000 * total); team(); };
 
 // Moving the camera by hand stops it following the story.
-function setFollow(on){ follow = on; $('follow').setAttribute('aria-pressed', on); if(on){ frame(events[told], FLY_S); } }
+function setFollow(on){ follow = on; $('follow').setAttribute('aria-pressed', on); if(on){ frame(view, FLY_S); } }
 $('follow').onclick = function(){ setFollow(!follow); };
 ['pointerdown', 'wheel'].forEach(function(t){ viewer.canvas.addEventListener(t, function(){ if(follow){ viewer.camera.cancelFlight(); setFollow(false); } }, {passive:true}); });
 
 $('chapters').innerHTML = Array.from(new Set(events.map(function(e){ return e.chapter; }))).map(function(c){ return '<button type="button" title="' + esc(c) + '" aria-label="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
 $('chapters').onclick = function(e){ var c = e.target.title; if(c){ seek(events.filter(function(x){ return x.chapter === c; })[0].s); } };
+
+// --- Reading the report ---------------------------------------------
+//
+//   scroll --> piece of text at the reading line + how far through it
+//          --> moment and camera view --> map
+//
+// A piece with no view of its own leaves the map where it was.
+
+var READ_LINE = 0.3;                       // reading line, as a share of the reader's height
+var DONE_AT = 0.8;                         // a piece's journey ends this far through it
+var READ_FLY_S = 1.6;
+var reader = $('reader'), cues = [], cue = -1, byId = {};
+events.forEach(function(e){ byId[e.id] = e; });
+
+function piece(x){
+  if(!x.v){ return esc(x.t); }
+  var e = byId[x.v.event];
+  cues.push(e ? {a:e.t, b:e.u, label:e.when_text, lat:e.lat, lon:e.lon, km:e.km} : {a:ms(x.v.start), b:ms(x.v.end), lat:x.v.lat, lon:x.v.lon, km:x.v.km});
+  return '<span data-c="' + (cues.length - 1) + '">' + esc(x.t) + '</span>';
+}
+reader.innerHTML = '<p class="intro">From the UN Special Rapporteur’s inquiry, A/HRC/41/CRP.1, Part I. Scroll to move through it; the map follows.</p>' + DATA.report.map(function(p){
+  if(p.h){ return '<h2>' + esc(p.h) + '</h2>'; }
+  var body = '<p><span class="no">' + p.n + '</span>' + p.parts.map(piece).join('') + '</p>';
+  return p.graphic ? '<details><summary>Paragraph ' + p.n + ': graphic account of the recordings. Show</summary>' + body + '</details>' : body;
+}).join('') + '<div class="end"></div>';
+var spans = Array.from(reader.querySelectorAll('[data-c]'));
+
+// Top of a piece on screen; a folded one sits at its summary line.
+function topOf(el){
+  var box = el.closest('details');
+  return (box && !box.open ? box : el).getClientRects()[0].top;
+}
+function read(){
+  if(!document.body.classList.contains('reading')){ return; }
+  var r = reader.getBoundingClientRect(), y = r.top + r.height * READ_LINE, i = 0;
+  while(i + 1 < spans.length && topOf(spans[i + 1]) <= y){ i++; }
+  var a = topOf(spans[i]), b = i + 1 < spans.length ? topOf(spans[i + 1]) : a + r.height;
+  var f = Math.max(0, Math.min(1, (y - a) / Math.max(1, b - a) / DONE_AT)), c = cues[i];
+  setNow(c.a + (c.b - c.a) * f, c.label);
+  if(i !== cue){
+    if(spans[cue]){ spans[cue].classList.remove('on'); }
+    spans[i].classList.add('on');
+    cue = i;
+    if(follow){ frame(c, READ_FLY_S); } else { view = c; }
+  }
+  team();
+}
+var waiting = false;
+function readSoon(){ if(!waiting){ waiting = true; requestAnimationFrame(function(){ waiting = false; read(); }); } }
+reader.addEventListener('scroll', readSoon, {passive:true});
+reader.addEventListener('toggle', readSoon, true);
+new ResizeObserver(readSoon).observe(reader);
+
+function setMode(m){
+  setPlay(false);
+  document.body.classList.toggle('reading', m === 'report');
+  $('modes').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.mode === m); });
+  if(m === 'report'){ cue = -1; read(); reader.focus({preventScroll:true}); } else { told = -1; seek(s); }
+}
+$('modes').onclick = function(e){ if(e.target.dataset.mode){ setMode(e.target.dataset.mode); } };
 
 // --- Layer list -----------------------------------------------------
 
@@ -389,7 +478,9 @@ $('me').onclick = function(){
     var c = C.Cartesian3.fromDegrees(p.coords.longitude, p.coords.latitude, 5);
     if(meDot){ viewer.entities.remove(meDot); }
     meDot = viewer.entities.add({position:c, point:{pixelSize:14, color:C.Color.fromCssColorString('#1a73e8'), outlineColor:C.Color.WHITE, outlineWidth:3, disableDepthTestDistance:Infinity}});
+    var back = view;
     frame({lon:p.coords.longitude, lat:p.coords.latitude, km:4}, FLY_S);
+    view = back;
     say('You are here. Press Follow story to go back.');
   }, function(e){ say(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser and device settings.' : 'Could not get your location. Try again, or move near a window.'); }, {enableHighAccuracy:true, timeout:15000});
 };
@@ -423,10 +514,17 @@ $('closeAbout').onclick = function(){ $('about').style.display = 'none'; };
 $('about').onclick = function(e){ if(e.target === this){ this.style.display = 'none'; } };
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ $('about').style.display = 'none'; } });
 
-// index.html#19.5 opens halfway through the 20th event.
+// index.html#19.5 opens halfway through the 20th event; #report98 opens the
+// report at paragraph 98.
 var from = parseFloat(location.hash.slice(1)), first = events[Math.floor(from)];
 seek(first ? first.s + first.d * (from % 1) : 0, 0);
 team();
+var para = /^#report(\d*)$/.exec(location.hash);
+if(para){
+  setMode('report');
+  var no = Array.from(reader.querySelectorAll('.no')).filter(function(x){ return x.textContent === para[1]; })[0];
+  if(no){ reader.scrollTop = (no.closest('details') || no).getBoundingClientRect().top - reader.getBoundingClientRect().top - reader.clientHeight * READ_LINE + 12; }
+}
 })();
 </script>
 </body>

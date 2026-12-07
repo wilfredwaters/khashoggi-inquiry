@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""data/*.csv --> data/evidence.db (schema.sql checks every row) --> data.js"""
+"""data/*.csv --> data/evidence.db (schema.sql checks every row) --> data.js
+
+report.json (the UN text) is cut at the phrases in anchor.csv; each piece
+carries the moment and camera view it drives as the reader scrolls.
+"""
 import csv
 import json
 import sqlite3
@@ -8,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 DB = DATA / "evidence.db"
+GRAPHIC = {91, 94, 95, 96}   # transcripts of the recordings: folded until the reader opens them
 VICTIM = "khashoggi"   # travels in movement.csv, but is not one of the team
 
 
@@ -47,6 +52,38 @@ def load():
     return db
 
 
+def report(events):
+    """The UN text as headings and paragraphs, each paragraph a list of pieces."""
+    at = {e["time"]: e for e in events}
+    cuts = {}
+    for a in rows("anchor"):
+        e = at[a["event"]] if a["event"] else None
+        view = {"event": e["id"]} if e else {"start": a["start"], "end": a["end"] or a["start"], **{k: float(a[k]) for k in ("lat", "lon", "km")}}
+        cuts.setdefault(int(a["para"]), []).append((a["phrase"] or "", view))
+
+    out = []
+    for p in json.loads((DATA / "report.json").read_text()):
+        if "h" in p:
+            out.append(p)
+            continue
+        marks = []
+        for phrase, view in cuts.pop(p["n"], []):
+            if phrase not in p["t"]:
+                raise SystemExit(f"Paragraph {p['n']}: no phrase {phrase!r}")
+            marks.append((p["t"].index(phrase), view))
+        if not marks or marks[0][0] > 0:
+            marks.insert(0, (0, None))
+        if marks != sorted(marks, key=lambda m: m[0]):
+            raise SystemExit(f"Paragraph {p['n']}: phrases out of order")
+        ends = [m[0] for m in marks[1:]] + [len(p["t"])]
+        out.append({"n": p["n"], "graphic": p["n"] in GRAPHIC, "parts": [{"t": p["t"][m[0]:end], "v": m[1]} for m, end in zip(marks, ends)]})
+    if cuts:
+        raise SystemExit(f"Anchors for missing paragraphs: {list(cuts)}")
+    while "h" in out[-1]:
+        out.pop()
+    return out
+
+
 def with_list(db, table, order, links):
     """Rows of `table`, each with its linked ids: links = [(field, link table, key, value)]."""
     out = []
@@ -68,6 +105,7 @@ if __name__ == "__main__":
         "sources": {r["id"]: dict(r) for r in db.execute("SELECT * FROM source")},
         "geo": json.loads((DATA / "geo.json").read_text()),
     }
+    data["report"] = report(data["events"])
     (ROOT / "data.js").write_text("var DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 
     # Each person must leave from where they last arrived, and not be in two places.

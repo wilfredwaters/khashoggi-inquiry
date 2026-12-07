@@ -14,3 +14,14 @@ actual routes: great circles for flights, today's directions for roads.
 
 Engine: CesiumJS. Vehicle models in `models/`: God's Eye View by Bilawal
 Sidhu, MIT license. Buildings and roads: (c) OpenStreetMap contributors.
+
+## From report to app
+
+    report.pdf --extract_report.py--> report.json   text by paragraph
+                --AI reads, a person checks--> event, movement, place, person, anchor .csv
+                --fetch_geo.py--> geo.json          roads, buildings
+                --build.py--> evidence.db --> data.js --> index.html
+
+`anchor.csv` ties a phrase in a paragraph to a moment and a camera view, so
+scrolling the text drives the map. The build stops if a phrase is not in the
+report, a source is missing or someone is in two places at once.
