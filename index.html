@@ -26,6 +26,7 @@ a{color:#8fc1ff}
 .lbl{color:var(--muted)}
 .firm{margin-left:6px;padding:1px 7px;border-radius:9px;background:#7ae0c3;color:#111;white-space:nowrap}
 .firm.public{background:#ffd166}
+.firm.letter{background:#6db3ff}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);box-sizing:border-box;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px}
 #row{display:flex;align-items:center;gap:10px}
 /* Date counter, on the map. */
@@ -163,15 +164,16 @@ a{color:#8fc1ff}
     <li>Approximate places: the Consul General's residence, the Mövenpick, the forest, the Yalova farmhouse and places shown only as a city.</li>
     <li>Vehicles are drawn far larger than life so you can see them. Car and airliner models are generic; both jets are reported to be Gulfstreams.</li>
     <li>Blocks are today's buildings from Overture Maps; those in the story are gold. Height is the recorded height, otherwise the number of floors or 8 m. The exact building of the Consul General's residence is not published, so a ring marks the area.</li>
-    <li>Arrows run from a firm's headquarters to its Saudi partner: NEOM, the fund or Aramco. Jacobs and Parsons, AECOM and Bechtel are drawn at their address around the time; Air Products and the fund at today's.</li>
+    <li>Arrows run from a firm's headquarters to its Saudi partner: NEOM, the fund or Aramco. Jacobs and AECOM are drawn at their address around the time, the fund at today's. Yellow arrows run from a firm's headquarters to the county whose school system hired it; they are contracts, not money from Saudi Arabia. The struck-out arrow is Norman Foster's own seat on NEOM's advisory board, drawn from his firm's office. The firm did not cut its ties with Saudi Arabia.</li>
   </ul>
   <h3>UN report view</h3>
   <p>The full text of the inquiry's timeline, paragraphs 68 to 161, without its footnotes and tables. Scroll and the map follows the line you are reading, forward or back. Transcripts of the recordings are folded; open them if you choose. The report is in the public domain, as UN documents issued under a symbol are.</p>
   <h3>The people named</h3>
   <p>The fifteen are named in the UN report, from Turkish and other sources. Being named is not a conviction. Saudi Arabia tried eleven people in secret, convicted eight and did not publish their names. The Crown Prince denies ordering the killing.</p>
   <h3>Business with the fund</h3>
-  <p>Court filings show that the company whose jets carried the team was moved to the Public Investment Fund, which the Crown Prince chairs, ten months before the killing. Cards marked “Business with the fund” show when Western firms and advisers worked with the fund or with NEOM, which it owns, and what was public by then. <b>None of these firms is accused of any part in the killing.</b> JASARA is part-owned by the fund and the hydrogen plant by NEOM; the other deals are contracts. This is a selection, not a full list.</p>
-  <p>Cards marked “Local sales tax” show two of the same firms' contracts with school systems in metro Atlanta. E-SPLOST is a sales tax for school buildings, approved by voters. The counties are shown, but the two school systems leave out the cities that run their own schools, such as Atlanta and Decatur. These contracts are not payments to or from the fund.</p>
+  <p>Court filings show that the company whose jets carried the team was moved to the Public Investment Fund, which the Crown Prince chairs, ten months before the killing. Cards marked “Business with the fund” show when Western firms and advisers worked with the fund or with NEOM, which it owns, and what was public by then. <b>None of these firms is accused of any part in the killing.</b> JASARA is part-owned by the fund; the other deals are contracts. Other Western firms work on NEOM too; for now this replay follows only Jacobs and AECOM.</p>
+  <p>The blue arrow is a letter from six UN experts to AECOM, sent from Geneva. It is about the Howeitat tribe and NEOM, not about Khashoggi, and its allegations are not findings. The UN's public database listed no reply from AECOM when read in December 2026.</p>
+  <p>Cards marked “Local sales tax” show the same two firms' contracts with school systems in metro Atlanta. E-SPLOST is a sales tax for school buildings, approved by voters. The counties are shown, but the two school systems leave out the cities that run their own schools, such as Atlanta and Decatur. These contracts are not payments to or from the fund.</p>
   <h3>Sources</h3><ul id="srcList"></ul>
   <p>Built on the engine and 3D models of <a href="https://github.com/bilawalsidhu/gods-eye-view">God's Eye View</a> by Bilawal Sidhu (MIT license); not affiliated with it. CesiumJS. Imagery: Esri, Maxar, Earthstar Geographics. Buildings: Overture Maps Foundation, © OpenStreetMap contributors and others. Roads: © OpenStreetMap contributors, routed with OSRM.</p>
   <p><button id="closeAbout" type="button">Close</button></p>
@@ -191,14 +193,22 @@ var READ_CPS = 34, MIN_HOP = 3.25, FIRST_D = 4;         // reading speed, charac
 var TRAVEL_SHARE = 0.96;                   // share of an event's slot used to move time on
 var SPEEDS = [1, 2, 4, 0.5];
 var FLY_S = 1.8, TILT = -48;               // camera flight time, s; tilt, degrees
-var WIDE_KM = 9000, GLOBE_KM = 12000;                      // whole-globe views look straight down
+var GLOBE_KM = 12000;                      // whole-globe views look straight down
 var TILT_FAR = -72, FAR_KM = 300;          // look more steeply down on long flights
 var CRUISE_M = 11000, STEPS = 60;          // flights: cruise height and samples
 var SNAPS = [0.3, 0.5, 0.8], MAP_MIN = 0.15, MAP_MAX = 0.9, TAP_PX = 6, PHONE_PX = 700;
 var SIDE_MIN = 240, SIDE_MAX = 620, SECTION_MIN = 80, NUDGE = 20;
-var CLOSE_SHARE = 0.5, CLOSE_D = 8;         // events that visit a building first: share of the slot, shortest slot, s
+var CLOSE_SHARE = 0.4, CLOSE_D = 9;         // events that visit a building first: share of the slot, shortest slot, s
 var CLOSE_KM = 1.1, LABEL_M = 200000;      // how near that visit is; far labels start here
 var ARC_RISE = 0.16, ARC_COL = '#7ae0c3';  // an arrow's peak, as a share of its length
+var TAX_COL = '#ffd166', UN_COL = '#6db3ff', CUT_COL = '#ff3b30';   // arrows to counties; from the UN; struck out
+var LONG_D = 13, LAND_SHARE = 0.72;        // events with more to show: shortest slot, s; when a county is visited
+var GROWN = 0.85, LANDED = 0.64;           // share of the slot at which an arrow arrives: in Saudi Arabia, in a county
+var CUT_AT = 0.72, CUT_END = 0.92;         // a struck-out arrow, as shares of the slot: the cross lands, the line is gone
+var PAD_X = 64, PAD_Y = 44, GAP = 16;       // px kept clear around what a shot shows, for labels; and beside panels
+var NAMES_GLOBE = 110, NAMES_US = 110, NAMES_ROOM = 600;   // px kept clear at the left for the firms' names, if the free area is this wide
+var ROOM_MIN = 160, BACK_MAX = 3;          // smallest usable free area, px; how much further back a shot may stand
+var US_VIEW = {lat:36, lon:-92, km:6000};    // where arrows to counties are seen from
 var MAP_LEAST = 240;                       // px of map the side panels must leave
 var ZONE = '+03:00';
 
@@ -208,7 +218,7 @@ var KINDS = {
   car:{name:'Cars and taxis', col:'#ff6b6b', model:'car', px:38},
   van:{name:'Vans', col:'#f15bb5', model:'van', px:42},
   walk:{name:'On foot or unknown', col:'#9ef01a', px:0}};
-var TAGS = {firm:'Business with the fund', public:'Local sales tax'};
+var TAGS = {firm:'Business with the fund', public:'Local sales tax', letter:'UN urgent appeal'};
 var BASIS = {report:'UN report', press:'press', tracking:'flight tracking', estimate:'our estimate'};
 
 function $(id){ return document.getElementById(id); }
@@ -225,7 +235,8 @@ DATA.movements.forEach(function(m){ m.a = ms(m.start); m.b = ms(m.end); });
 // --- Story time -----------------------------------------------------
 
 var total = 0;
-events.forEach(function(e){ e.s = total; if(e.arrow_from){ e.close = e.arrow_from; } e.d = Math.max(e.close ? CLOSE_D : MIN_HOP, (e.title.length + e.text.length) / READ_CPS); if(e === events[0]){ e.d = FIRST_D; } total += e.d; });
+function toCounty(e){ return !!DATA.counties[e.arrow_to]; }
+events.forEach(function(e){ e.s = total; if(e.arrow_from){ e.close = e.arrow_from; } e.d = Math.max(e.cut || toCounty(e) ? LONG_D : e.close ? CLOSE_D : MIN_HOP, (e.title.length + e.text.length) / READ_CPS); if(e === events[0]){ e.d = FIRST_D; } total += e.d; });
 function eventAt(s){ for(var i = events.length - 1; i > 0; i--){ if(events[i].s <= s){ return i; } } return 0; }
 
 // Where real time gets to while an event is told: the end of the journeys
@@ -295,6 +306,7 @@ var CASE = C.Color.fromCssColorString('#101418'), CASE_DROP_M = 3000;
 var TURN = C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z, Math.PI / 2);   // the models' noses point along -Y; travel is +X
 moves.forEach(function(m){
   var k = KINDS[m.kind], col = C.Color.fromCssColorString(k.col), pts = track(m), pos = new C.SampledPositionProperty();
+  m.line = pts.map(function(p){ return p[1]; });
   pts.forEach(function(p){ pos.addSample(jd(m.a + (m.b - m.a) * p[0]), p[1]); });
   var facing = new C.VelocityOrientationProperty(pos), sure = m.start_basis !== 'estimate' && m.end_basis !== 'estimate';
   var flies = m.kind === 'jet' || m.kind === 'airline', near = flies ? undefined : new C.DistanceDisplayCondition(0, CITY_M);
@@ -331,11 +343,12 @@ function text(s, o){
 // SEEN: how far off each Istanbul site is still labeled, m.
 var SEEN = {ataturk:400000, yalova:400000, forest:400000, consulate:400000, mosque:60000, metro:24000};
 var FAR = {riyadh:1, cairo:1, dubai:1, london:1, washington:1, montreal:1, arkansas:1};
-var FIRMS = {jacobs:1, aecom:1, air:1, bechtel:1, parsons:1};
+var FIRMS = {jacobs:1, aecom:1};
 // Labels seen from afar, set beside their dots so that close neighbors don't
 // overlap: [side, x, y, shorter name].
-var BESIDE = {air:['RIGHT', -12, -30], bechtel:['RIGHT', -12, -11], parsons:['RIGHT', -12, 8], jacobs:['CENTER', 0, 40],
-  neom:['RIGHT', -10, 14], pif:['LEFT', 12, 0, 'The fund, Riyadh']};
+var BESIDE = {un:['RIGHT', -12, 14, 'UN, Geneva'], jacobs:['CENTER', 0, 40],
+  neom:['RIGHT', -10, 14], pif:['LEFT', 12, 0, 'The fund, Riyadh'],
+  fulton:['LEFT', 12, 24, 'Fulton County'], dekalb:['LEFT', 12, 2, 'DeKalb County']};
 var GOLD = C.Color.fromCssColorString('#ffb703'), ANY = new C.DistanceDisplayCondition(0, 1e9);
 var roof = {};
 DATA.buildings.forEach(function(b){ if(b.place){ roof[b.place] = b.h; } });
@@ -394,16 +407,25 @@ viewer.scene.preRender.addEventListener(function(sc){
 
 // --- Arrows ---------------------------------------------------------
 //
-// From a firm's headquarters to its Saudi partner. Each grows while its
-// event is told, after a visit to the headquarters. Later business events
-// keep the earlier arrows, so they add up.
+// From a firm's headquarters to its Saudi partner, or to the county whose
+// schools hired it; or from the UN to a firm it wrote to. Each grows while its event is told, after a visit to the
+// headquarters, or the UN. Later business events keep the earlier arrows, so they add up.
+// A tie that was suspended is struck out: a cross lands on the arrow, which
+// turns red and shrinks away from the break.
 
 var named = {};                            // firms whose arrow is showing
 function arcPart(i){
   if(off.arrows || told < 0 || document.body.classList.contains('reading')){ return 0; }
-  if(told === i){ return Math.max(0, Math.min(1, ((s - events[i].s) / events[i].d - CLOSE_SHARE) / (0.85 - CLOSE_SHARE))); }
-  return i < told && stage && events[told].km >= GLOBE_KM && events[i].chapter === events[told].chapter ? 1 : 0;
+  var e = events[i], now = events[told];
+  if(told === i){
+    var from = closeShare(e) + FLY_S / e.d, full = toCounty(e) ? LANDED : e.cut ? CUT_AT - 0.06 : GROWN;
+    return stage === 2 ? 0 : Math.max(0, Math.min(1, (slotPart(e) - from) / (full - from)));
+  }
+  return i < told && !e.cut && stage === 1 && (toCounty(now) || now.km >= GLOBE_KM) && e.chapter === now.chapter ? 1 : 0;
 }
+function slotPart(e){ return (s - e.s) / e.d; }
+// How far a struck-out arrow has gone: 0 whole, 1 gone.
+function cutPart(i){ return events[i].cut && told === i ? Math.max(0, Math.min(1, (slotPart(events[i]) - CUT_AT) / (CUT_END - CUT_AT))) : 0; }
 events.forEach(function(e, i){
   if(!e.arrow_from){ return; }
   var a = DATA.places[e.arrow_from], b = DATA.places[e.arrow_to];
@@ -412,14 +434,41 @@ events.forEach(function(e, i){
     var c = g.interpolateUsingFraction(k / STEPS);
     pts.push(C.Cartesian3.fromRadians(c.longitude, c.latitude, g.surfaceDistance * ARC_RISE * Math.sin(Math.PI * k / STEPS) + 2000));
   }
-  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(C.Color.fromCssColorString(ARC_COL)),
-    distanceDisplayCondition:new C.DistanceDisplayCondition(LABEL_M, 1e9),
-    show:live(function(){ return arcPart(i) > 0.03; }),
+  e.arc = pts;
+  var far = new C.DistanceDisplayCondition(LABEL_M, 1e9), half = STEPS / 2;
+  var col = C.Color.fromCssColorString(toCounty(e) ? TAX_COL : e.kind === 'letter' ? UN_COL : ARC_COL), red = C.Color.fromCssColorString(CUT_COL);
+  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(col),
+    distanceDisplayCondition:far,
+    show:live(function(){ return arcPart(i) > 0.03 && !cutPart(i); }),
     positions:live(function(){ return pts.slice(0, Math.max(2, Math.round(arcPart(i) * STEPS) + 1)); })}});
+  if(!e.cut){ return; }
+
+  // The two halves draw back from the break, each to its own end.
+  function left(){ return Math.max(1, Math.round((1 - cutPart(i)) * half)); }
+  function struck(){ return arcPart(i) > 0 && cutPart(i) > 0; }
+  var shrinking = live(function(){ return struck() && cutPart(i) < 1; });
+  viewer.entities.add({polyline:{width:6, arcType:C.ArcType.NONE, material:red, distanceDisplayCondition:far, show:shrinking,
+    positions:live(function(){ return pts.slice(0, left() + 1); })}});
+  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(red), distanceDisplayCondition:far, show:shrinking,
+    positions:live(function(){ return pts.slice(STEPS - left()); })}});
+  // The cross drops from large to its own size, and stays.
+  var cross = text('\u2715', {up:0, col:CUT_COL, show:live(struck)}), words = text(e.cut, {up:62, col:CUT_COL, show:live(struck)});
+  cross.font = '900 64px sans-serif';
+  cross.verticalOrigin = C.VerticalOrigin.CENTER;
+  cross.scale = live(function(){ return 1 + 2 * Math.max(0, 1 - cutPart(i) * 5); });
+  words.showBackground = true;
+  words.backgroundColor = C.Color.fromCssColorString('#0f1114').withAlpha(0.8);
+  viewer.entities.add({position:pts[half], label:cross});
+  viewer.entities.add({position:pts[half], label:words});
 });
 function nameFirms(){
   named = {};
-  events.forEach(function(e, i){ if(e.arrow_from && arcPart(i) > 0){ named[e.arrow_from] = named[e.arrow_to] = 1; } });
+  events.forEach(function(e, i){
+    if(!e.arrow_from || !arcPart(i)){ return; }
+    named[e.arrow_from] = 1;
+    // On the whole globe the counties' names would cover the firms'.
+    if(!toCounty(e) || toCounty(events[told])){ named[e.arrow_to] = 1; }
+  });
 }
 
 // Buildings from Overture Maps; those in the story are gold. They share
@@ -464,25 +513,147 @@ var s = 0, told = -1, stage = 0, view = null, playing = false, speed = 0, follow
 var DAY = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', day:'numeric', month:'long', year:'numeric'});
 var TIME = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Istanbul', hour:'2-digit', minute:'2-digit', hour12:false}), clockHtml = '';
 
-// Frame an event: look north at its point from `km` away. Panels cover part
-// of a desktop screen and a phone screen is narrow, so stand further back.
+// --- Camera ---------------------------------------------------------
+//
+// The story card lies over the map, so each shot is fitted to the part of the
+// map that is left: beside the card, or above it.
+//
+//   +-----------------+        +-----------------+
+//   | beside  |       |        |      above      |
+//   |         +-------|   or   |---------+-------|
+//   |         | card  |        |         | card  |
+//   +-----------------+        +-----------------+
+
+// Free areas in px from the map's center, x to the right and y up.
+function rooms(){
+  var map = $('map').getBoundingClientRect(), card = $('card').getBoundingClientRect(), clock = $('clock').getBoundingClientRect();
+  var midX = map.left + map.width / 2, midY = map.top + map.height / 2;
+  function room(right, bottom){
+    var top = Math.max(map.top, Math.min(clock.bottom, map.top + map.height / 3));
+    return {l:map.left - midX, r:right - midX, t:midY - top, b:midY - bottom};
+  }
+  var covers = card.width && card.left < map.right && card.right > map.left && card.top < map.bottom && card.bottom > map.top;
+  if(!covers){ return [room(map.right, map.bottom)]; }
+
+  var both = [room(card.left - GAP, map.bottom), room(map.right, card.top - GAP)];
+  var fit = both.filter(function(r){ return r.r - r.l >= ROOM_MIN && r.t - r.b >= ROOM_MIN; });
+  return fit.length ? fit : both;
+}
+
+// The points a shot must keep in sight: places, journeys under way, arrows.
+function subjects(e){
+  var pts = [], from = e.a === undefined ? e.t : e.a, to = e.b === undefined ? e.u : e.b;
+  (e.focus || []).forEach(function(id){
+    pts.push(at(id), at(id, roof[id] || 0));
+    if(DATA.counties[id]){ pts = pts.concat(C.Cartesian3.fromDegreesArray(DATA.counties[id])); }
+  });
+  if(from !== undefined){ moves.forEach(function(m){ if(m.a <= to && m.b > from){ pts = pts.concat(m.line); } }); }
+  if(e.arc && !toCounty(e)){ pts = pts.concat(e.arc); }
+  if(e.km >= GLOBE_KM && e.chapter){ events.forEach(function(x){ if(x.arc && x.t < e.t && !x.cut && x.chapter === e.chapter){ pts = pts.concat(x.arc); } }); }
+  return pts;
+}
+
+// Standing further back costs, and so does a smaller area.
+// Where the camera stands so that `seen` falls inside `room`. Points are
+// [right, up, ahead] of the target, in m; `lens` turns a slope into px.
+function stand(seen, room, dist, lens, names){
+  var wide = room.r - room.l, padX = Math.min(PAD_X, wide / 5), padL = wide < NAMES_ROOM ? padX : Math.max(padX, names), padY = Math.min(PAD_Y, (room.t - room.b) / 5);
+
+  // The camera's sideways positions that keep every point between two edges;
+  // of those, the one nearest to putting the target in the middle.
+  function slide(axis, low, high, d){
+    var min = -Infinity, max = Infinity;
+    seen.forEach(function(q){
+      min = Math.max(min, q[axis] - high * (q[2] + d) / lens);
+      max = Math.min(max, q[axis] - low * (q[2] + d) / lens);
+    });
+    var middle = -(low + high) / 2 * d / lens;
+    return {ok:min <= max, at:min <= max ? Math.max(min, Math.min(max, middle)) : (min + max) / 2};
+  }
+  for(var d = dist; ; d *= 1.04){
+    var x = slide(0, room.l + padL, room.r - padX, d), y = slide(1, room.b + padY, room.t - padY, d);
+    if(x.ok && y.ok || d > dist * BACK_MAX){ return {x:x.at, y:y.at, d:d, ok:x.ok && y.ok, cost:d / Math.sqrt((room.r - room.l) * (room.t - room.b))}; }
+  }
+}
+
+// Frame a view: look north at its point from `km` away, then step sideways or
+// back until its subjects are clear of the card.
 function frame(e, secs){
   view = e;
   // A map taller than it is wide shows less from side to side.
-  var far = e.km >= FAR_KM, box = $('map'), back = phone() ? 1.5 : 1.15 * Math.max(1, box.clientHeight / box.clientWidth);
-  // On desktop, aim a little southeast so the story card covers less. Views
-  // across the Atlantic need the full width.
-  var shift = phone() || e.km > WIDE_KM || document.body.classList.contains('reading') ? 0 : e.km / 1000;
-  viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(e.lon + shift * 1.3, e.lat - shift * 0.9), 1),
-    {duration:secs, offset:new C.HeadingPitchRange(0, C.Math.toRadians(e.km >= GLOBE_KM ? -90 : far ? TILT_FAR : TILT), e.km * 1000 * back)});
+  var box = $('map'), w = box.clientWidth, h = box.clientHeight, back = phone() ? 1.5 : 1.15 * Math.max(1, h / w);
+  var globe = e.km >= GLOBE_KM, dist = e.km * 1000 * back;
+  var pitch = C.Math.toRadians(globe || e.flat ? -90 : e.km >= FAR_KM ? TILT_FAR : TILT);
+
+  var target = C.Cartesian3.fromDegrees(e.lon, e.lat), axes = C.Matrix4.getMatrix3(C.Transforms.eastNorthUpToFixedFrame(target), new C.Matrix3());
+  function turn(x, y, z){ return C.Matrix3.multiplyByVector(axes, new C.Cartesian3(x, y, z), new C.Cartesian3()); }
+  var ahead = turn(0, Math.cos(pitch), Math.sin(pitch)), up = turn(0, -Math.sin(pitch), Math.cos(pitch)), right = turn(1, 0, 0);
+  function local(p){ var v = C.Cartesian3.subtract(p, target, new C.Cartesian3()); return [C.Cartesian3.dot(v, right), C.Cartesian3.dot(v, up), C.Cartesian3.dot(v, ahead)]; }
+  function place(x, y, d){
+    var p = C.Cartesian3.clone(target);
+    [[right, x], [up, y], [ahead, -d]].forEach(function(k){ C.Cartesian3.add(p, C.Cartesian3.multiplyByScalar(k[0], k[1], new C.Cartesian3()), p); });
+    return p;
+  }
+
+  // Only what the plain shot would show counts: a close-up stays close even
+  // while a plane is in the air elsewhere.
+  var lens = Math.max(w, h) / 2 / Math.tan(viewer.camera.frustum.fov / 2), eye = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, place(0, 0, dist));
+  var seen = subjects(e).filter(function(p){ return eye.isPointVisible(p); }).map(local).filter(function(q){
+    var z = q[2] + dist;
+    return z > 0 && Math.abs(q[0] / z * lens) < w / 2 && Math.abs(q[1] / z * lens) < h / 2;
+  });
+  seen.push([0, 0, 0]);
+  var best = rooms().map(function(r){ return stand(seen, r, dist, lens, globe ? NAMES_GLOBE : e.flat ? NAMES_US : 0); }).sort(function(a, b){ return b.ok - a.ok || a.cost - b.cost; })[0];
+  fly(place(best.x, best.y, best.d), ahead, up, secs);
 }
 
-// An event with a building to visit has two views: 0 close up, then 1.
-function stageAt(e){ return e.close && s - e.s < e.d * CLOSE_SHARE ? 0 : 1; }
+// Cesium's own flights turn the camera by heading and roll, which spins it
+// when it looks nearly straight down. This one takes the shortest turn, and
+// covers ground in proportion to its height, so nothing rushes past.
+var flight = null, HOP = 0.35, LEGS = 60;   // HOP: height of a long hop, as a share of its length
+function poseAt(p){ return C.Matrix4.getMatrix3(C.Transforms.eastNorthUpToFixedFrame(p), new C.Matrix3()); }
+function attitude(p, ahead, up){
+  var right = C.Cartesian3.cross(ahead, up, new C.Cartesian3()), m = new C.Matrix3();
+  [right, up, C.Cartesian3.negate(ahead, new C.Cartesian3())].forEach(function(v, i){ C.Matrix3.setColumn(m, i, v, m); });
+  return C.Quaternion.fromRotationMatrix(C.Matrix3.multiply(C.Matrix3.transpose(poseAt(p), new C.Matrix3()), m, new C.Matrix3()));
+}
+function height(p){ return Math.max(10, C.Cartographic.fromCartesian(p).height); }
+function fly(to, ahead, up, secs){
+  viewer.camera.cancelFlight();
+  flight = null;
+  if(!secs){ viewer.camera.setView({destination:to, orientation:{direction:ahead, up:up}}); return; }
+
+  var cam = viewer.camera, from = C.Cartesian3.clone(cam.positionWC), path = new C.EllipsoidGeodesic(C.Cartographic.fromCartesian(from), C.Cartographic.fromCartesian(to));
+  var a = Math.log(height(from)), b = Math.log(height(to)), hop = Math.max(0, Math.log(Math.max(1, path.surfaceDistance * HOP)) - Math.max(a, b));
+  function rise(f){ return Math.exp(a + (b - a) * f + hop * 4 * f * (1 - f)); }
+  var run = [0];
+  for(var i = 1; i <= LEGS; i++){ run.push(run[i - 1] + rise((i - 0.5) / LEGS)); }
+  flight = {t0:performance.now(), ms:secs * 1000, to:to, ahead:ahead, up:up, path:path, rise:rise, run:run, q0:attitude(from, cam.directionWC, cam.upWC), q1:attitude(to, ahead, up)};
+}
+viewer.scene.preUpdate.addEventListener(function(){
+  if(!flight){ return; }
+  var k = flight, t = Math.max(0, (performance.now() - k.t0) / k.ms);
+  if(t >= 1){ flight = null; viewer.camera.setView({destination:k.to, orientation:{direction:k.ahead, up:k.up}}); return; }
+
+  var f = t * t * (3 - 2 * t), i = Math.min(LEGS - 1, Math.floor(f * LEGS)), gone = (k.run[i] + (k.run[i + 1] - k.run[i]) * (f * LEGS - i)) / k.run[LEGS];
+  var c = k.path.surfaceDistance > 1 ? k.path.interpolateUsingFraction(gone) : k.path.end;
+  var p = C.Cartesian3.fromRadians(c.longitude, c.latitude, k.rise(f));
+  var m = C.Matrix3.multiply(poseAt(p), C.Matrix3.fromQuaternion(C.Quaternion.slerp(k.q0, k.q1, f, new C.Quaternion())), new C.Matrix3());
+  viewer.camera.setView({destination:p, orientation:{direction:C.Cartesian3.negate(C.Matrix3.getColumn(m, 2, new C.Cartesian3()), new C.Cartesian3()), up:C.Matrix3.getColumn(m, 1, new C.Cartesian3())}});
+});
+
+// An event with a building to visit has two views: 0 close up, then 1. An
+// arrow to a county has a third: 2, the county itself.
+function closeShare(e){ return e.cut || toCounty(e) ? 0.33 : CLOSE_SHARE; }
+function stageAt(e){
+  if(e.close && slotPart(e) < closeShare(e)){ return 0; }
+  return toCounty(e) && slotPart(e) >= LAND_SHARE ? 2 : 1;
+}
 function viewOf(e){
+  if(stage === 1 && toCounty(e)){ return {lat:US_VIEW.lat, lon:US_VIEW.lon, km:US_VIEW.km, flat:true, focus:[e.arrow_to].concat(Object.keys(DATA.places).filter(function(id){ return FIRMS[id]; }))}; }
   if(stage){ return e; }
   var p = DATA.places[e.close];
-  return {lat:p.lat, lon:p.lon, km:Math.max(CLOSE_KM, (roof[e.close] || 0) * 5 / 1000)};
+  return {lat:p.lat, lon:p.lon, km:Math.max(CLOSE_KM, (roof[e.close] || 0) * 5 / 1000), focus:[e.close]};
 }
 // "2 October 2018, about 13:25"; events known only by day or month say just that.
 function dated(e){ return e.when_text || DAY.format(new Date(e.t)) + ', ' + (e.about ? 'about ' : '') + TIME.format(new Date(e.t)); }
@@ -554,7 +725,7 @@ $('slider').oninput = function(){ setPlay(false); seek(this.value / 1000 * total
 function setFollow(on){ follow = on; $('follow').setAttribute('aria-pressed', on); if(on){ frame(view, FLY_S); } }
 $('follow').onclick = function(){ setFollow(!follow); };
 // A plain click does not.
-function letGo(){ if(follow){ viewer.camera.cancelFlight(); setFollow(false); } }
+function letGo(){ flight = null; if(follow){ setFollow(false); } }
 var pressed = null;
 viewer.canvas.addEventListener('pointerdown', function(e){ pressed = [e.clientX, e.clientY]; });
 viewer.canvas.addEventListener('pointermove', function(e){ if(pressed && e.buttons && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > TAP_PX){ letGo(); } });
@@ -663,7 +834,7 @@ $('modes').onclick = function(e){ if(e.target.dataset.mode){ setMode(e.target.da
 function layer(k, name, cats){ return '<div class="lay"><label><input type="checkbox" data-layer="' + k + '" checked><span>' + name + '</span></label>' + (cats ? '<div class="cats">' + cats + '</div>' : '') + '</div>'; }
 $('key').innerHTML = layer('moves', 'Journeys (dashed: a time is estimated)', Object.keys(KINDS).map(function(k){
     return '<button type="button" data-k="' + k + '" aria-pressed="true"><i class="sw" style="background:' + KINDS[k].col + '"></i><span>' + KINDS[k].name + '</span></button>'; }).join(''))
-  + layer('arrows', 'Arrows: firms and their Saudi partners') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
+  + layer('arrows', 'Arrows: firms to Saudi partners (green) and Georgia counties (yellow); UN to a firm (blue)') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
 function apply(){
   moves.forEach(function(m){ var on = !off.moves && !off[m.kind]; m.ents.forEach(function(x){ x.show = on; }); m.ents[0].label.show = !off.labels; });
   Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.label.show = !off.labels; if(DATA.places[k].far){ DATA.places[k].far.label.show = !off.labels; } });
@@ -708,6 +879,13 @@ handle('readEdge', 'clientX', -1, function(){ return reader.offsetWidth; }, sett
 dock.tab({side:'left', at:'var(--leftW)', bottom:'var(--panelH)', off:'noside'});
 // Keep the story in frame when the map's share of the screen changes.
 new ResizeObserver(function(){ if(view && follow){ frame(view, 0); } }).observe($('map'));
+// The card's height changes with every event, which is framed anyway; its width only when dragged.
+var cardWide = $('card').offsetWidth;
+new ResizeObserver(function(){
+  if($('card').offsetWidth === cardWide){ return; }
+  cardWide = $('card').offsetWidth;
+  if(view && follow){ frame(view, 0); }
+}).observe($('card'));
 handle('split', 'clientY', 1, function(){ return $('title').offsetHeight; }, setter('--topH', SECTION_MIN, function(){ return $('side').clientHeight - SECTION_MIN; }));
 
 var grab = $('grab'), drag = null, snap = 1;

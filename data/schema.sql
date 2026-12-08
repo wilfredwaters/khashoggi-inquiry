@@ -16,13 +16,14 @@ CREATE TABLE movement (
 CREATE TABLE movement_person (movement_id TEXT NOT NULL REFERENCES movement, person_id TEXT NOT NULL REFERENCES person);
 CREATE TABLE movement_source (movement_id TEXT NOT NULL REFERENCES movement, source_id TEXT NOT NULL REFERENCES source);
 -- kind: case = the killing and its aftermath; firm = a Western company or adviser's dealings with the fund;
--- public = the same firms' contracts with US public bodies
-CREATE TABLE event (id INTEGER PRIMARY KEY, chapter TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('case', 'firm', 'public')), when_text TEXT, time TEXT NOT NULL UNIQUE,
+-- public = the same firms' contracts with US public bodies; letter = the UN writes to a firm
+CREATE TABLE event (id INTEGER PRIMARY KEY, chapter TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('case', 'firm', 'public', 'letter')), when_text TEXT, time TEXT NOT NULL UNIQUE,
   about TEXT CHECK (about = 'yes'),       -- the time is approximate
   title TEXT NOT NULL, text TEXT NOT NULL,
   lat REAL NOT NULL, lon REAL NOT NULL, km REAL NOT NULL, para TEXT,   -- camera target and distance
   close TEXT REFERENCES place,            -- visited close up first
-  arrow_from TEXT REFERENCES place, arrow_to TEXT REFERENCES place);
+  arrow_from TEXT REFERENCES place, arrow_to TEXT REFERENCES place,
+  cut TEXT CHECK (cut IS NULL OR arrow_from IS NOT NULL));   -- the arrow is struck out, with these words
 -- What the camera shows: labeled on the map while the event is told.
 CREATE TABLE event_focus (event_id INTEGER NOT NULL REFERENCES event, place_id TEXT NOT NULL REFERENCES place);
 CREATE TABLE event_source (event_id INTEGER NOT NULL REFERENCES event, source_id TEXT NOT NULL REFERENCES source);
