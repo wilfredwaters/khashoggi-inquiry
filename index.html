@@ -90,7 +90,12 @@ a{color:#8fc1ff}
 #about .box{background:var(--bg);border:1px solid var(--line);max-width:680px;max-height:85vh;overflow:auto;border-radius:10px;padding:18px 22px}
 #about h2{font:700 20px Georgia,serif;margin:0 0 8px}#about h3{font-size:15px;margin:16px 0 4px}
 /* Phone: map on top, a grab bar, then everything else in one scrolling sheet. */
+/* Camera buttons. Phones use two fingers instead. */
+#nav{position:absolute;top:52px;right:14px;z-index:5;display:grid;grid-template-columns:34px 34px;gap:4px}
+#nav button{height:32px;padding:0;font-size:17px;line-height:1;touch-action:none}
+#nav button:last-child{grid-column:1/3;font-size:12px}
 @media (max-width:700px){
+  #nav{display:none}
   html,body{overflow:hidden}
   body{display:flex;flex-direction:column;height:100svh}
   #map{position:relative;inset:auto;flex:none;height:var(--mapH)}
@@ -118,7 +123,7 @@ a{color:#8fc1ff}
 </style>
 </head>
 <body>
-<div id="map"><div id="clock" role="timer"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="clock" role="timer"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#9650;</button><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#9660;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">North up</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
@@ -151,6 +156,7 @@ a{color:#8fc1ff}
   <p>It follows the UN Special Rapporteur Agnès Callamard's inquiry (2019), paragraph by paragraph, with later reporting where it adds a place. The killing itself is not shown.</p>
   <h3>What is known and what is drawn</h3>
   <ul>
+    <li>To look around, playing or paused: drag to move, scroll or pinch to zoom, right-drag to turn and tilt, or hold the buttons at top right. “Follow story” takes you back.</li>
     <li>All times are Istanbul time, the same as Riyadh's. Where sources differ, the UN report's time is used.</li>
     <li>The report often gives only one end of a journey. A solid line has both its times from a source. A dashed line has at least one time estimated by us from a typical journey.</li>
     <li><b>No route is the actual route.</b> Flights are drawn as the shortest path, cars by today's road directions.</li>
@@ -257,7 +263,12 @@ viewer.scene.fog.enabled = false;
 viewer.scene.light = new C.DirectionalLight({direction:C.Cartesian3.clone(viewer.camera.directionWC), intensity:3});
 viewer.scene.preRender.addEventListener(function(sc){ C.Cartesian3.clone(sc.camera.directionWC, sc.light.direction); });
 viewer.scene.globe.baseColor = C.Color.fromCssColorString('#1a2430');
-viewer.scene.screenSpaceCameraController.minimumZoomDistance = 120;
+var hand = viewer.scene.screenSpaceCameraController;
+hand.minimumZoomDistance = 40;
+// Browsers report a trackpad pinch as Ctrl + wheel, which Cesium ignores by
+// default. Right-drag turns and tilts instead of zooming.
+hand.zoomEventTypes = [C.CameraEventType.WHEEL, C.CameraEventType.PINCH, {eventType:C.CameraEventType.WHEEL, modifier:C.KeyboardEventModifier.CTRL}];
+hand.tiltEventTypes = [C.CameraEventType.RIGHT_DRAG].concat(hand.tiltEventTypes);
 
 var CITY_M = 250000;                       // street journeys show only from nearer than this
 function at(place, h){ var p = DATA.places[place]; return C.Cartesian3.fromDegrees(p.lon, p.lat, h || 0); }
@@ -549,6 +560,38 @@ viewer.canvas.addEventListener('pointerdown', function(e){ pressed = [e.clientX,
 viewer.canvas.addEventListener('pointermove', function(e){ if(pressed && e.buttons && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > TAP_PX){ letGo(); } });
 window.addEventListener('pointerup', function(){ pressed = null; });
 viewer.canvas.addEventListener('wheel', letGo, {passive:true});
+
+// Camera buttons: hold to move around the ground at the middle of the map.
+//   NAV: [turn, tilt, zoom] per second; turn and tilt in radians
+var NAV = {'in':[0, 0, -1.2], out:[0, 0, 1.2], left:[-0.9, 0, 0], right:[0.9, 0, 0], low:[0, 0.6, 0], high:[0, -0.6, 0]};
+var TILT_LOW = C.Math.toRadians(-12), TILT_DOWN = C.Math.toRadians(-89.9), NEAREST_M = 60, FARTHEST_M = 4e7;
+var TAP_S = 0.35;                          // a click or key press moves at least this many seconds' worth
+var held = null, heldAt = 0, downAt = 0;
+function orbit(turn, tilt, zoom, north){
+  var cam = viewer.camera, mid = cam.pickEllipsoid(new C.Cartesian2(viewer.canvas.clientWidth / 2, viewer.canvas.clientHeight / 2));
+  if(!mid){ return; }
+  var v = C.Matrix4.multiplyByPoint(C.Matrix4.inverseTransformation(C.Transforms.eastNorthUpToFixedFrame(mid), new C.Matrix4()), cam.positionWC, new C.Cartesian3());
+  var range = C.Cartesian3.magnitude(v), pitch = -Math.asin(v.z / range);
+  // Looking straight down, the camera's position gives no heading.
+  var heading = Math.hypot(v.x, v.y) < range * 0.01 ? cam.heading : Math.atan2(-v.x, -v.y);
+  cam.lookAt(mid, new C.HeadingPitchRange(north ? 0 : heading + turn, C.Math.clamp(pitch + tilt, TILT_DOWN, Math.max(TILT_LOW, pitch)),
+    C.Math.clamp(range * Math.exp(zoom), NEAREST_M, FARTHEST_M)));
+  cam.lookAtTransform(C.Matrix4.IDENTITY);   // lookAt locks the mouse to that point; unlock it
+}
+function nudge(k, secs){ var n = NAV[k]; if(n){ orbit(n[0] * secs, n[1] * secs, n[2] * secs); } else { orbit(0, 0, 0, true); } }
+$('nav').addEventListener('pointerdown', function(e){ var k = e.target.dataset.nav; if(NAV[k]){ letGo(); held = k; heldAt = downAt = performance.now(); } });
+['pointerup', 'pointercancel', 'blur'].forEach(function(n){ window.addEventListener(n, function(){ held = null; }); });
+// A click with no pointer behind it (detail 0) came from the keyboard.
+$('nav').addEventListener('click', function(e){
+  var k = e.target.dataset.nav;
+  if(k){ letGo(); nudge(k, Math.max(0, TAP_S - (e.detail ? (performance.now() - downAt) / 1000 : 0))); }
+});
+viewer.scene.preUpdate.addEventListener(function(){
+  if(!held){ return; }
+  var t = performance.now();
+  nudge(held, Math.min(0.1, (t - heldAt) / 1000));
+  heldAt = t;
+});
 
 $('chapters').innerHTML = Array.from(new Set(events.map(function(e){ return e.chapter; }))).map(function(c){ return '<button type="button" title="' + esc(c) + '" aria-label="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
 $('chapters').onclick = function(e){ var c = e.target.title; if(c){ setFollow(true); seek(events.filter(function(x){ return x.chapter === c; })[0].s); } };
