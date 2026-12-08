@@ -346,7 +346,7 @@ var FAR = {riyadh:1, cairo:1, dubai:1, london:1, washington:1, montreal:1, arkan
 var FIRMS = {jacobs:1, aecom:1};
 // Labels seen from afar, set beside their dots so that close neighbors don't
 // overlap: [side, x, y, shorter name].
-var BESIDE = {un:['RIGHT', -12, 14, 'UN, Geneva'], jacobs:['CENTER', 0, 40],
+var BESIDE = {un:['RIGHT', -12, 14, 'UN, Geneva'], jacobs:['RIGHT', -12, 12],
   neom:['RIGHT', -10, 14], pif:['LEFT', 12, 0, 'The fund, Riyadh'],
   fulton:['LEFT', 12, 24, 'Fulton County'], dekalb:['LEFT', 12, 2, 'DeKalb County']};
 var GOLD = C.Color.fromCssColorString('#ffb703'), ANY = new C.DistanceDisplayCondition(0, 1e9);
@@ -360,7 +360,7 @@ Object.keys(DATA.places).forEach(function(id){
   var title = p.name + (p.basis === 'approx' && !FAR[id] ? ' (approximate)' : '');
   function words(){ var n = here[id] || 0; return title + (n && now < STORY_END ? '\n' + n + ' of the fifteen' : ''); }
   function plate(l){
-    l.showBackground = live(function(){ return !!focus[id]; });
+    l.showBackground = live(function(){ return !!(focus[id] || DATA.counties[id]); });
     l.backgroundColor = C.Color.fromCssColorString('#0f1114').withAlpha(0.8);
     if(FIRMS[id]){ l.font = '700 16px sans-serif'; l.fillColor = C.Color.fromCssColorString(ARC_COL); }
     return l;
@@ -465,9 +465,7 @@ function nameFirms(){
   named = {};
   events.forEach(function(e, i){
     if(!e.arrow_from || !arcPart(i)){ return; }
-    named[e.arrow_from] = 1;
-    // On the whole globe the counties' names would cover the firms'.
-    if(!toCounty(e) || toCounty(events[told])){ named[e.arrow_to] = 1; }
+    named[e.arrow_from] = named[e.arrow_to] = 1;
   });
 }
 
