@@ -311,6 +311,8 @@ function track(m){
 }
 
 var CASE = C.Color.fromCssColorString('#101418'), CASE_DROP_M = 3000;
+var TRAIL_NEW = 0.9, TRAIL_OLD = 0.45;       // finished journey opacity: just landed, and once old
+var TRAIL_FADE_MS = 2 * 86400e3;            // story time it takes to dim fully: two days
 var TURN = C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z, Math.PI / 2);   // the models' noses point along -Y; travel is +X
 moves.forEach(function(m){
   var k = KINDS[m.kind], col = C.Color.fromCssColorString(k.col), pts = track(m), pos = new C.SampledPositionProperty();
@@ -333,11 +335,15 @@ moves.forEach(function(m){
   function under(q){ var c = C.Cartographic.fromCartesian(q); return C.Cartesian3.fromRadians(c.longitude, c.latitude, c.height - drop); }
   pts.forEach(function(p){ low.addSample(jd(m.a + (m.b - m.a) * p[0]), under(p[1])); });
   m.ents.push(viewer.entities.add({availability:m.ents[0].availability, position:low, path:{leadTime:0, trailTime:1e9, width:11, material:CASE, distanceDisplayCondition:near}}));
-  function past(){ return now > m.b && now < m.b + 20 * 3600e3 && !off.trails; }
-  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return under(p[1]); }), width:6, material:CASE, show:new C.CallbackProperty(past, false)}}));
+  function past(){ return now > m.b && !off.trails; }
+  // Older journeys dim, so the newest stand out, but never so far that they are missed.
+  function age(){ return Math.min(1, (now - m.b) / TRAIL_FADE_MS); }
+  var trailCol = new C.CallbackProperty(function(t, r){ return C.Color.clone(col, r).withAlpha(TRAIL_NEW - (TRAIL_NEW - TRAIL_OLD) * age()); }, false);
+  var caseCol = new C.CallbackProperty(function(t, r){ return C.Color.clone(CASE, r).withAlpha(CASE.alpha * (1 - 0.5 * age())); }, false);
+  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return under(p[1]); }), width:6, material:new C.ColorMaterialProperty(caseCol), show:new C.CallbackProperty(past, false)}}));
 
-  // The finished journey stays as a thinner line for the rest of that day's story.
-  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:3, material:sure ? col.withAlpha(0.85) : new C.PolylineDashMaterialProperty({color:col.withAlpha(0.85), dashLength:14}),
+  // The finished journey stays to the end, as a thinner line.
+  m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:3, material:sure ? new C.ColorMaterialProperty(trailCol) : new C.PolylineDashMaterialProperty({color:trailCol, dashLength:14}),
     show:new C.CallbackProperty(past, false)}}));
 });
 
@@ -620,7 +626,7 @@ function frame(e, secs){
 // Cesium's own flights turn the camera by heading and roll, which spins it
 // when it looks nearly straight down. This one takes the shortest turn, and
 // covers ground in proportion to its height, so nothing rushes past.
-var flight = null, HOP = 0.35, LEGS = 60;   // HOP: height of a long hop, as a share of its length
+var flight = null, HOP = 0.6, LEGS = 60;    // HOP: least height at mid-hop, as a share of its length
 function poseAt(p){ return C.Matrix4.getMatrix3(C.Transforms.eastNorthUpToFixedFrame(p), new C.Matrix3()); }
 function attitude(p, ahead, up){
   var right = C.Cartesian3.cross(ahead, up, new C.Cartesian3()), m = new C.Matrix3();
@@ -634,7 +640,7 @@ function fly(to, ahead, up, secs){
   if(!secs){ viewer.camera.setView({destination:to, orientation:{direction:ahead, up:up}}); return; }
 
   var cam = viewer.camera, from = C.Cartesian3.clone(cam.positionWC), path = new C.EllipsoidGeodesic(C.Cartographic.fromCartesian(from), C.Cartographic.fromCartesian(to));
-  var a = Math.log(height(from)), b = Math.log(height(to)), hop = Math.max(0, Math.log(Math.max(1, path.surfaceDistance * HOP)) - Math.max(a, b));
+  var a = Math.log(height(from)), b = Math.log(height(to)), hop = Math.max(0, Math.log(Math.max(1, path.surfaceDistance * HOP)) - (a + b) / 2);   // climb high enough to see the region
   function rise(f){ return Math.exp(a + (b - a) * f + hop * 4 * f * (1 - f)); }
   var run = [0];
   for(var i = 1; i <= LEGS; i++){ run.push(run[i - 1] + rise((i - 0.5) / LEGS)); }
@@ -809,7 +815,7 @@ viewer.container.appendChild(hlEl);
 viewer.scene.postRender.addEventListener(function(){
   var t = performance.now();
   var key = told + '|' + lead;     // a new step, or a new place in the report, starts the pulses again
-  if(key !== hlLead){ hlLead = key; hlFrom = t + (follow ? FLY_S * 1000 : 0); }
+  if(key !== hlLead){ hlLead = key; hlFrom = t; }   // pulses while the camera travels, so the eye knows where it lands
   var pos = lead && DATA.places[lead] && at(lead, 4);
   var xy = pos && t >= hlFrom && t < hlFrom + HL_PULSES * HL_MS && new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, viewer.camera.positionWC).isPointVisible(pos) && C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos, hlXY);
   hlEl.style.display = xy ? 'block' : 'none';
