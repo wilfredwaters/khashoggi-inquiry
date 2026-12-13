@@ -169,6 +169,7 @@ a{color:#8fc1ff}
     <li>Vehicles are drawn far larger than life so you can see them. Car and airliner models are generic; both jets are reported to be Gulfstreams.</li>
     <li>Blocks are today's buildings from Overture Maps; those in the story are gold. Height is the recorded height, otherwise the number of floors or 8 m. The exact building of the Consul General's residence is not published, so a ring marks the area.</li>
     <li>Arrows run from a firm's headquarters to its Saudi partner: NEOM, the fund or Aramco. Jacobs and AECOM are drawn at their address around the time, the fund at today's. Yellow arrows run from a firm's headquarters to the county whose school system hired it; they are contracts, not money from Saudi Arabia. The struck-out arrow is Norman Foster's own seat on NEOM's advisory board, drawn from his firm's office. The firm did not cut its ties with Saudi Arabia.</li>
+    <li>Orange arrows show who acted or spoke on the case: the consulate reporting to Riyadh, the Istanbul court handing the trial to Saudi Arabia, US intelligence naming the Crown Prince, Human Rights Watch calling on the fund's partners. Blue arrows are the UN's. Older arrows fade so the newest stands out; none disappear.</li>
   </ul>
   <h3>UN report view</h3>
   <p>The full text of the inquiry's timeline, paragraphs 68 to 161, without its footnotes and tables. Scroll and the map follows the line you are reading, forward or back. Transcripts of the recordings are folded; open them if you choose. The report is in the public domain, as UN documents issued under a symbol are.</p>
@@ -205,6 +206,9 @@ var SIDE_MIN = 240, SIDE_MAX = 620, SECTION_MIN = 80, NUDGE = 20;
 var CLOSE_SHARE = 0.4, CLOSE_D = 9;         // events that visit a building first: share of the slot, shortest slot, s
 var CLOSE_KM = 1.1, LABEL_M = 200000;      // how near that visit is; far labels start here
 var ARC_RISE = 0.16, ARC_COL = '#7ae0c3';  // an arrow's peak, as a share of its length
+var WRAP_WORDS = 3;                        // words a line in labels on lines
+var ACT_COL = '#ffa94d';                   // who acted or spoke on the case: rights groups, courts, governments
+var ARC_FADE = 0.18, ARC_FLOOR = 0.45;     // past arrows lose this much opacity per step, down to the floor
 var TAX_COL = '#ffd166', UN_COL = '#6db3ff', CUT_COL = '#ff3b30';   // arrows to counties; from the UN; struck out
 var LONG_D = 13, LAND_SHARE = 0.72;        // events with more to show: shortest slot, s; when a county is visited
 var GROWN = 0.85, LANDED = 0.64;           // share of the slot at which an arrow arrives: in Saudi Arabia, in a county
@@ -342,11 +346,22 @@ moves.forEach(function(m){
   var caseCol = new C.CallbackProperty(function(t, r){ return C.Color.clone(CASE, r).withAlpha(CASE.alpha * (1 - 0.5 * age())); }, false);
   m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return under(p[1]); }), width:6, material:new C.ColorMaterialProperty(caseCol), show:new C.CallbackProperty(past, false)}}));
 
+  // Its label, at the middle of the line.
+  m.ents.push(viewer.entities.add({position:pts[Math.floor(pts.length / 2)][1], label:lineLabel(m.label + ': ' + short(m.origin) + ' to ' + short(m.dest), trailCol, new C.CallbackProperty(function(){ return past() && !off.labels; }, false), near)}));
+
   // The finished journey stays to the end, as a thinner line.
   m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:3, material:sure ? new C.ColorMaterialProperty(trailCol) : new C.PolylineDashMaterialProperty({color:trailCol, dashLength:14}),
     show:new C.CallbackProperty(past, false)}}));
 });
 
+// Labels on lines: what the line is and which places it links, three words a
+// line, in the line's color with a black halo. Cesium keeps labels level.
+function wrap(s){ var w = s.split(/\s+/), out = []; for(var k = 0; k < w.length; k += WRAP_WORDS){ out.push(w.slice(k, k + WRAP_WORDS).join(' ')); } return out.join('\n'); }
+function short(id){ return DATA.places[id].name.split(/[,(]/)[0].trim(); }
+function lineLabel(s, color, show, near){
+  return {text:wrap(s), font:'600 13px sans-serif', fillColor:color, outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
+    verticalOrigin:C.VerticalOrigin.CENTER, horizontalOrigin:C.HorizontalOrigin.CENTER, disableDepthTestDistance:Infinity, distanceDisplayCondition:near, show:show};
+}
 function text(s, o){
   return {text:s, font:'600 14px sans-serif', fillColor:C.Color.fromCssColorString(o.col || '#fff'), outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
     verticalOrigin:C.VerticalOrigin.BOTTOM, pixelOffset:new C.Cartesian2(0, o.up), disableDepthTestDistance:Infinity, distanceDisplayCondition:o.near, show:o.show === undefined ? true : o.show};
@@ -454,7 +469,12 @@ events.forEach(function(e, i){
   }
   e.arc = pts;
   var far = new C.DistanceDisplayCondition(LABEL_M, 1e9), half = STEPS / 2;
-  var col = C.Color.fromCssColorString(toCounty(e) ? TAX_COL : e.kind === 'letter' ? UN_COL : ARC_COL), red = C.Color.fromCssColorString(CUT_COL);
+  var hue = toCounty(e) ? TAX_COL : e.kind === 'letter' || e.arrow_from === 'un' ? UN_COL : e.kind === 'firm' && e.arrow_from !== 'hrw' ? ARC_COL : ACT_COL;
+  var red = C.Color.fromCssColorString(CUT_COL), base = C.Color.fromCssColorString(hue);
+  // Past arrows dim step by step, so the newest stands out; they never go faint enough to miss.
+  var col = new C.CallbackProperty(function(t, r){ return C.Color.clone(base, r).withAlpha(i >= told ? 1 : Math.max(ARC_FLOOR, 1 - ARC_FADE * (told - i))); }, false);
+  viewer.entities.add({position:pts[Math.floor(STEPS / 2)], label:lineLabel(e.title + ': ' + short(e.arrow_from) + ' to ' + short(e.arrow_to), col,
+    live(function(){ return arcPart(i) > 0.5 && !cutPart(i) && !off.labels; }), far)});
   viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(col),
     distanceDisplayCondition:far,
     show:live(function(){ return arcPart(i) > 0.03 && !cutPart(i); }),
@@ -892,7 +912,7 @@ $('modes').onclick = function(e){ if(e.target.dataset.mode){ setMode(e.target.da
 function layer(k, name, cats){ return '<div class="lay"><label><input type="checkbox" data-layer="' + k + '" checked><span>' + name + '</span></label>' + (cats ? '<div class="cats">' + cats + '</div>' : '') + '</div>'; }
 $('key').innerHTML = layer('moves', 'Journeys (dashed: a time is estimated)', Object.keys(KINDS).map(function(k){
     return '<button type="button" data-k="' + k + '" aria-pressed="true"><i class="sw" style="background:' + KINDS[k].col + '"></i><span>' + KINDS[k].name + '</span></button>'; }).join(''))
-  + layer('arrows', 'Arrows: firms to Saudi partners (green) and Georgia counties (yellow); UN to a firm (blue)') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
+  + layer('arrows', 'Arrows: firms to Saudi partners (green) and Georgia counties (yellow); UN (blue); who acted or spoke on the case (orange). Older arrows fade.') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
 function apply(){
   moves.forEach(function(m){ var on = !off.moves && !off[m.kind]; m.ents.forEach(function(x){ x.show = on; }); m.ents[0].label.show = !off.labels; });
   Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.label.show = !off.labels; if(DATA.places[k].far){ DATA.places[k].far.label.show = !off.labels; } });
