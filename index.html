@@ -45,6 +45,17 @@ a{color:#8fc1ff}
 #card h2{font:700 23px/1.15 Georgia,serif;margin:2px 0 6px}
 #card p{margin:0 0 6px;font-size:15px}
 #card .src{font-size:12px}
+/* Places the story has reached, down the map's left edge; a place's events, listed in the card. */
+#places{position:absolute;top:10px;left:10px;z-index:5;max-height:calc(100% - 150px);display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+#placeList{display:flex;flex-direction:column;align-items:flex-start;gap:3px;overflow-y:auto;min-height:0}
+#placeList[hidden]{display:none}
+#places button{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;text-align:left}
+#placeList button[aria-current="true"]{border-color:var(--gold);color:var(--gold)}
+#card .evs{list-style:none;margin:6px 0 0;padding:0;max-height:38vh;overflow-y:auto}
+#card .evs button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--fg);padding:5px 0;font-size:14px;cursor:pointer}
+#card .evs button:hover,#card .evs button[aria-current="true"]{color:var(--gold)}
+#card .evs .lbl{display:block;font-size:12px}
+#card .x{float:right;background:none;border:0;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 0 0 8px}
 #cardEdge{position:absolute;top:0;bottom:0;left:-8px;width:12px;cursor:col-resize;touch-action:none}
 #side{position:absolute;top:0;left:0;bottom:var(--panelH);width:var(--sideW);z-index:5;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line);box-sizing:border-box}
 .noside #side{display:none}
@@ -108,6 +119,7 @@ a{color:#8fc1ff}
   #row{flex-wrap:wrap}
   #clock{top:50px;left:8px;transform:none;padding:4px 10px;font-size:17px}
   #clock small{font-size:14px}
+  #places{top:96px}
   #chapters button{font-size:0;padding:5px 0}
   #card{position:static;width:auto;border-radius:0;margin:0 0 8px;min-height:170px}
   #card h2{font-size:20px}
@@ -129,7 +141,7 @@ a{color:#8fc1ff}
 </style>
 </head>
 <body>
-<div id="map"><div id="clock" role="timer"></div><div id="tip" role="tooltip"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="clock" role="timer"></div><div id="tip" role="tooltip"></div><div id="places"><button type="button" id="placesBtn" aria-expanded="true" aria-controls="placeList">Places &#9662;</button><div id="placeList"></div></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
@@ -172,6 +184,7 @@ a{color:#8fc1ff}
     <li>Blocks are today's buildings from Overture Maps; those in the story are gold. Height is the recorded height, otherwise the number of floors or 8 m. The exact building of the Consul General's residence is not published, so a ring marks the area.</li>
     <li>Arrows run from a firm's headquarters to its Saudi partner: NEOM, the fund or Aramco. Jacobs and AECOM are drawn at their address around the time, the fund at today's. Yellow arrows run from a firm's headquarters to the county whose school system hired it; they are contracts, not money from Saudi Arabia. The struck-out arrow is Norman Foster's own seat on NEOM's advisory board, drawn from his firm's office. The firm did not cut its ties with Saudi Arabia.</li>
     <li>Orange arrows show who acted or spoke on the case: the consulate reporting to Riyadh, the Istanbul court handing the trial to Saudi Arabia, US intelligence naming the Crown Prince, Human Rights Watch calling on the fund's partners. Blue arrows are the UN's. Older arrows fade so the newest stands out; none disappear.</li>
+    <li>Point at a line to see what it is. Point at a place, or tap it, to list its steps in the story; pick one to go to it. The Places list, top left, grows as the story reaches each place and flies to it.</li>
   </ul>
   <h3>UN report view</h3>
   <p>The full text of the inquiry's timeline, paragraphs 68 to 161, without its footnotes and tables. Scroll and the map follows the line you are reading, forward or back. Transcripts of the recordings are folded; open them if you choose. The report is in the public domain, as UN documents issued under a symbol are.</p>
@@ -404,6 +417,8 @@ Object.keys(DATA.places).forEach(function(id){
   }
   // The label stands on the building's roof.
   p.ent = viewer.entities.add({position:at(id, (roof[id] || 0) + 4), label:l, point:dot});
+  p.ent.placeId = id;
+  if(p.far){ p.far.placeId = id; }
 });
 // The residence's exact building is not published: a ring, not a footprint.
 viewer.entities.add({position:at('residence'), ellipse:{semiMajorAxis:38, semiMinorAxis:38, height:1, material:GOLD.withAlpha(0.3), outline:true, outlineColor:GOLD, distanceDisplayCondition:new C.DistanceDisplayCondition(0, 20000)}});
@@ -510,7 +525,7 @@ function addBlocks(){
   blocks = viewer.scene.primitives.add(new C.Primitive({asynchronous:true, show:!off.blocks, appearance:new C.PerInstanceColorAppearance({translucent:true, closed:true}),
     geometryInstances:[].concat.apply([], DATA.buildings.map(function(b){
       return b.p.map(function(ring){
-        return new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ring)), extrudedHeight:b.h, height:0, vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
+        return new C.GeometryInstance({id:b.place ? 'place:' + b.place : undefined, geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ring)), extrudedHeight:b.h, height:0, vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
           attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(b.place ? GOLD.withAlpha(0.9) : C.Color.fromCssColorString('#c8ccd2').withAlpha(0.5))}});
       });
     }))}));
@@ -689,10 +704,15 @@ function viewOf(e){
 // "2 October 2018, about 13:25"; events known only by day or month say just that.
 function dated(e){ return e.when_text || DAY.format(new Date(e.t)) + ', ' + (e.about ? 'about ' : '') + TIME.format(new Date(e.t)); }
 function cite(id){ var x = DATA.sources[id]; if(!x.url){ return esc(x.title.split(/,| \(/)[0]); } return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title.split(/,| \(/)[0]) + '</a>'; }
+// The card for a step of the story.
+function cardOf(e){
+  return '<div class="l">' + esc(e.chapter) + (TAGS[e.kind] ? ' <b class="firm ' + e.kind + '">' + TAGS[e.kind] + '</b>' : '') + '</div><div class="when">' + esc(dated(e)) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
+}
 function tell(i, secs){
   told = i;
   var e = events[i];
-  $('cardIn').innerHTML = '<div class="l">' + esc(e.chapter) + (TAGS[e.kind] ? ' <b class="firm ' + e.kind + '">' + TAGS[e.kind] + '</b>' : '') + '</div><div class="when">' + esc(dated(e)) + '</div><h2>' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p><div class="src lbl">' + e.sources.map(cite).join(' · ') + (e.para ? ' · UN report, para ' + esc(e.para) : '') + '</div>';
+  if(!shown){ $('cardIn').innerHTML = cardOf(e); }
+  listPlaces();
   $('chapters').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-current', b.title === e.chapter); });
   stage = stageAt(e);
   preload(events[i + 1]);
@@ -764,8 +784,8 @@ window.addEventListener('pointerup', function(){ pressed = null; });
 
 // Pointing at a line, or tapping it, says what it is, which places it links and when.
 var TIP_GAP = 14, tipBox = $('tip'), tipAsk = null;
-function showTip(x, y){
-  var hit = viewer.scene.pick(new C.Cartesian2(x, y)), t = hit && hit.id && hit.id.tip;
+function showTip(hit, x, y){
+  var t = hit && hit.id && hit.id.tip;
   if(!t){ tipBox.style.display = 'none'; return; }
   tipBox.innerHTML = '<b>' + esc(t.title) + '</b>' + esc(t.where) + '<div class="lbl">' + esc(t.when()) + '</div>';
   tipBox.style.borderColor = t.col;
@@ -779,10 +799,99 @@ viewer.canvas.addEventListener('pointermove', function(e){
   if(e.buttons){ tipBox.style.display = 'none'; return; }
   var first = !tipAsk;
   tipAsk = [e.offsetX, e.offsetY];
-  if(first){ requestAnimationFrame(function(){ showTip(tipAsk[0], tipAsk[1]); tipAsk = null; }); }
+  if(first){ requestAnimationFrame(function(){ point(tipAsk[0], tipAsk[1], false); tipAsk = null; }); }
 });
-viewer.canvas.addEventListener('pointerleave', function(){ tipBox.style.display = 'none'; });
-viewer.canvas.addEventListener('click', function(e){ showTip(e.offsetX, e.offsetY); });
+viewer.canvas.addEventListener('pointerleave', function(){ tipBox.style.display = 'none'; if(!pinned){ backToStory(); } });
+// A click, not the end of a drag.
+var downAt = [0, 0];
+viewer.canvas.addEventListener('pointerdown', function(e){ downAt = [e.offsetX, e.offsetY]; });
+viewer.canvas.addEventListener('click', function(e){ if(Math.hypot(e.offsetX - downAt[0], e.offsetY - downAt[1]) <= TAP_PX){ point(e.offsetX, e.offsetY, true); } });
+// What is under the pointer: a line gets a tip; a place puts its events in
+// the card, until the pointer leaves it, or, after a click, until a click elsewhere.
+function point(x, y, click){
+  var hit = viewer.scene.pick(new C.Cartesian2(x, y)), id = placeAt(hit);
+  showTip(hit, x, y);
+  if(id){ showPlace(id, click); } else if(click || !pinned){ backToStory(); }
+}
+function placeAt(hit){
+  var id = hit && hit.id;
+  if(typeof id === 'string'){ return id.indexOf('place:') === 0 ? id.slice(6) : ''; }
+  return id && id.placeId || '';
+}
+
+// --- Places: each one's events, and a list of those the story has reached ---
+//
+// Every place a step is about, with its steps in story order, so a reader can
+// go through the story by place once it has played.
+var PLACE_KM = 3, CITY_KM = 400;                  // a place's own view when no step frames it: a site, a city
+var byPlace = {}, placeOrder = [], shown = '', pinned = false, reached = -1;
+events.forEach(function(e, i){
+  [].concat(e.close, e.focus || [], e.arrow_from, e.arrow_to).forEach(function(id){
+    if(!id || !DATA.places[id]){ return; }
+    if(!byPlace[id]){ byPlace[id] = []; placeOrder.push(id); }
+    var list = byPlace[id];
+    if(list[list.length - 1] !== i){ list.push(i); }
+  });
+});
+function placeCard(id){
+  return '<button type="button" class="x" aria-label="Back to the story">&times;</button><div class="l">Place</div><h2>' + esc(DATA.places[id].name) + '</h2>'
+    + '<p class="lbl">' + byPlace[id].length + (byPlace[id].length > 1 ? ' steps' : ' step') + ' of the story. Pick one to go to it.</p><ul class="evs">'
+    + byPlace[id].map(function(i){ var e = events[i]; return '<li><button type="button" data-i="' + i + '" aria-current="' + (i === told) + '"><span class="lbl">' + esc(dated(e)) + '</span>' + esc(e.title) + '</button></li>'; }).join('') + '</ul>';
+}
+// A hover shows a place; a click pins it, and pauses the story so it stays.
+function showPlace(id, pin){
+  if(!byPlace[id] || pinned && !pin){ return; }
+  if(pin){ pinned = true; setPlay(false); }
+  if(shown !== id){ shown = id; $('cardIn').innerHTML = placeCard(id); }
+}
+function backToStory(){
+  if(!shown){ return; }
+  shown = ''; pinned = false;
+  if(told >= 0){ $('cardIn').innerHTML = cardOf(events[told]); }
+}
+$('cardIn').addEventListener('click', function(ev){
+  var b = ev.target.closest('button');
+  if(!b){ return; }
+  if(b.classList.contains('x')){ backToStory(); return; }
+  if(b.dataset.i === undefined){ return; }
+  backToStory();
+  setFollow(true);
+  seek(events[+b.dataset.i].s);
+});
+// Where the camera stands for a place: its closest step's view, centered on it.
+function placeView(id){
+  var p = DATA.places[id], own = byPlace[id].map(function(i){ return events[i]; }).filter(function(e){ return e.close === id || (e.focus || [])[0] === id; });
+  var km = own.length ? Math.min.apply(null, own.map(function(e){ return e.close === id ? Math.max(CLOSE_KM, (roof[id] || 0) * 5 / 1000) : e.km; })) : FAR[id] ? CITY_KM : PLACE_KM;
+  return {lat:p.lat, lon:p.lon, km:km, focus:[id]};
+}
+function goPlace(id){
+  setPlay(false);
+  setFollow(false);
+  look([id]);
+  frame(placeView(id), FLY_S);
+  showPlace(id, true);
+}
+// The list grows as the story reaches places, and keeps them when it goes back.
+function listPlaces(){
+  reached = Math.max(reached, told);
+  var ids = placeOrder.filter(function(id){ return byPlace[id][0] <= reached; }), box = $('placeList');
+  if(ids.length !== box.children.length){
+    box.innerHTML = ids.map(function(id){ return '<button type="button" data-id="' + id + '" title="' + esc(DATA.places[id].name) + '">' + esc(short(id)) + '</button>'; }).join('');
+  }
+  var now = events[told], here = {};
+  [].concat(now.close, now.focus || []).forEach(function(id){ here[id] = 1; });
+  Array.prototype.forEach.call(box.children, function(b){ b.setAttribute('aria-current', !!here[b.dataset.id]); });
+}
+$('placeList').addEventListener('click', function(ev){ var b = ev.target.closest('button'); if(b){ goPlace(b.dataset.id); } });
+$('placeList').addEventListener('mouseover', function(ev){ var b = ev.target.closest('button'); if(b){ showPlace(b.dataset.id); } });
+$('placeList').addEventListener('mouseleave', function(){ if(!pinned){ backToStory(); } });
+$('placesBtn').onclick = function(){
+  var open = $('placeList').hidden;
+  $('placeList').hidden = !open;
+  this.setAttribute('aria-expanded', open);
+};
+// On a phone the map is small: the list starts folded.
+if(phone()){ $('placesBtn').onclick.call($('placesBtn')); }
 viewer.canvas.addEventListener('wheel', letGo, {passive:true});
 
 // Camera buttons: hold to move around the ground at the middle of the map.
