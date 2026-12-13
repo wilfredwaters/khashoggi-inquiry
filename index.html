@@ -33,6 +33,8 @@ a{color:#8fc1ff}
 #clock{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;padding:7px 16px;border-radius:6px;background:var(--panel);text-align:center;white-space:nowrap;pointer-events:none;font:700 26px/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
 #clock small{display:block;font:600 17px/1.2 Georgia,serif;color:var(--gold)}
 @media (max-width:1150px) and (min-width:701px){#clock{left:14px;transform:none}}
+#tip{position:absolute;z-index:6;display:none;pointer-events:none;max-width:240px;background:var(--panel);border-left:4px solid;border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.35}
+#tip b{display:block;font-size:14px}
 #card .when{font:700 15px/1.3 Georgia,serif;color:var(--gold);margin-top:3px}
 #slider{flex:1;min-width:60px;accent-color:var(--gold)}
 #chapters{display:flex;gap:2px;margin-top:8px}
@@ -127,7 +129,7 @@ a{color:#8fc1ff}
 </style>
 </head>
 <body>
-<div id="map"><div id="clock" role="timer"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="clock" role="timer"></div><div id="tip" role="tooltip"></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
@@ -206,7 +208,6 @@ var SIDE_MIN = 240, SIDE_MAX = 620, SECTION_MIN = 80, NUDGE = 20;
 var CLOSE_SHARE = 0.4, CLOSE_D = 9;         // events that visit a building first: share of the slot, shortest slot, s
 var CLOSE_KM = 1.1, LABEL_M = 200000;      // how near that visit is; far labels start here
 var ARC_RISE = 0.16, ARC_COL = '#7ae0c3';  // an arrow's peak, as a share of its length
-var WRAP_WORDS = 3;                        // words a line in labels on lines
 var ACT_COL = '#ffa94d';                   // who acted or spoke on the case: rights groups, courts, governments
 var ARC_FADE = 0.18, ARC_FLOOR = 0.45;     // past arrows lose this much opacity per step, down to the floor
 var TAX_COL = '#ffd166', UN_COL = '#6db3ff', CUT_COL = '#ff3b30';   // arrows to counties; from the UN; struck out
@@ -346,22 +347,17 @@ moves.forEach(function(m){
   var caseCol = new C.CallbackProperty(function(t, r){ return C.Color.clone(CASE, r).withAlpha(CASE.alpha * (1 - 0.5 * age())); }, false);
   m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return under(p[1]); }), width:6, material:new C.ColorMaterialProperty(caseCol), show:new C.CallbackProperty(past, false)}}));
 
-  // Its label, at the middle of the line.
-  m.ents.push(viewer.entities.add({position:pts[Math.floor(pts.length / 2)][1], label:lineLabel(m.label + ': ' + short(m.origin) + ' to ' + short(m.dest), trailCol, new C.CallbackProperty(function(){ return past() && !off.labels; }, false), near)}));
 
   // The finished journey stays to the end, as a thinner line.
   m.ents.push(viewer.entities.add({polyline:{positions:pts.map(function(p){ return p[1]; }), width:3, material:sure ? new C.ColorMaterialProperty(trailCol) : new C.PolylineDashMaterialProperty({color:trailCol, dashLength:14}),
     show:new C.CallbackProperty(past, false)}}));
+
+  // Pointing at any part of the journey says what it was.
+  m.ents.forEach(function(x){ x.tip = {col:k.col, title:m.label, where:short(m.origin) + ' to ' + short(m.dest), when:function(){ return DAY.format(new Date(m.a)) + (m.start_basis === 'estimate' ? '' : ', ' + TIME.format(new Date(m.a))); }}; });
 });
 
-// Labels on lines: what the line is and which places it links, three words a
-// line, in the line's color with a black halo. Cesium keeps labels level.
-function wrap(s){ var w = s.split(/\s+/), out = []; for(var k = 0; k < w.length; k += WRAP_WORDS){ out.push(w.slice(k, k + WRAP_WORDS).join(' ')); } return out.join('\n'); }
+// A place's name without its detail in brackets or after a comma.
 function short(id){ return DATA.places[id].name.split(/[,(]/)[0].trim(); }
-function lineLabel(s, color, show, near){
-  return {text:wrap(s), font:'600 13px sans-serif', fillColor:color, outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
-    verticalOrigin:C.VerticalOrigin.CENTER, horizontalOrigin:C.HorizontalOrigin.CENTER, disableDepthTestDistance:Infinity, distanceDisplayCondition:near, show:show};
-}
 function text(s, o){
   return {text:s, font:'600 14px sans-serif', fillColor:C.Color.fromCssColorString(o.col || '#fff'), outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
     verticalOrigin:C.VerticalOrigin.BOTTOM, pixelOffset:new C.Cartesian2(0, o.up), disableDepthTestDistance:Infinity, distanceDisplayCondition:o.near, show:o.show === undefined ? true : o.show};
@@ -473,12 +469,11 @@ events.forEach(function(e, i){
   var red = C.Color.fromCssColorString(CUT_COL), base = C.Color.fromCssColorString(hue);
   // Past arrows dim step by step, so the newest stands out; they never go faint enough to miss.
   var col = new C.CallbackProperty(function(t, r){ return C.Color.clone(base, r).withAlpha(i >= told ? 1 : Math.max(ARC_FLOOR, 1 - ARC_FADE * (told - i))); }, false);
-  viewer.entities.add({position:pts[Math.floor(STEPS / 2)], label:lineLabel(e.title + ': ' + short(e.arrow_from) + ' to ' + short(e.arrow_to), col,
-    live(function(){ return arcPart(i) > 0.5 && !cutPart(i) && !off.labels; }), far)});
-  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(col),
+  var line = viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(col),
     distanceDisplayCondition:far,
     show:live(function(){ return arcPart(i) > 0.03 && !cutPart(i); }),
     positions:live(function(){ return pts.slice(0, Math.max(2, Math.round(arcPart(i) * STEPS) + 1)); })}});
+  line.tip = {col:hue, title:e.title, where:short(e.arrow_from) + ' to ' + short(e.arrow_to), when:function(){ return dated(e); }};
   if(!e.cut){ return; }
 
   // The two halves draw back from the break, each to its own end.
@@ -766,6 +761,28 @@ var pressed = null;
 viewer.canvas.addEventListener('pointerdown', function(e){ pressed = [e.clientX, e.clientY]; });
 viewer.canvas.addEventListener('pointermove', function(e){ if(pressed && e.buttons && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > TAP_PX){ letGo(); } });
 window.addEventListener('pointerup', function(){ pressed = null; });
+
+// Pointing at a line, or tapping it, says what it is, which places it links and when.
+var TIP_GAP = 14, tipBox = $('tip'), tipAsk = null;
+function showTip(x, y){
+  var hit = viewer.scene.pick(new C.Cartesian2(x, y)), t = hit && hit.id && hit.id.tip;
+  if(!t){ tipBox.style.display = 'none'; return; }
+  tipBox.innerHTML = '<b>' + esc(t.title) + '</b>' + esc(t.where) + '<div class="lbl">' + esc(t.when()) + '</div>';
+  tipBox.style.borderColor = t.col;
+  tipBox.style.display = 'block';
+  var w = viewer.canvas.clientWidth, h = viewer.canvas.clientHeight;
+  tipBox.style.left = Math.min(x + TIP_GAP, w - tipBox.offsetWidth - 4) + 'px';
+  tipBox.style.top = Math.min(y + TIP_GAP, h - tipBox.offsetHeight - 4) + 'px';
+}
+// One pick a frame at most, however fast the pointer moves.
+viewer.canvas.addEventListener('pointermove', function(e){
+  if(e.buttons){ tipBox.style.display = 'none'; return; }
+  var first = !tipAsk;
+  tipAsk = [e.offsetX, e.offsetY];
+  if(first){ requestAnimationFrame(function(){ showTip(tipAsk[0], tipAsk[1]); tipAsk = null; }); }
+});
+viewer.canvas.addEventListener('pointerleave', function(){ tipBox.style.display = 'none'; });
+viewer.canvas.addEventListener('click', function(e){ showTip(e.offsetX, e.offsetY); });
 viewer.canvas.addEventListener('wheel', letGo, {passive:true});
 
 // Camera buttons: hold to move around the ground at the middle of the map.
@@ -912,7 +929,7 @@ $('modes').onclick = function(e){ if(e.target.dataset.mode){ setMode(e.target.da
 function layer(k, name, cats){ return '<div class="lay"><label><input type="checkbox" data-layer="' + k + '" checked><span>' + name + '</span></label>' + (cats ? '<div class="cats">' + cats + '</div>' : '') + '</div>'; }
 $('key').innerHTML = layer('moves', 'Journeys (dashed: a time is estimated)', Object.keys(KINDS).map(function(k){
     return '<button type="button" data-k="' + k + '" aria-pressed="true"><i class="sw" style="background:' + KINDS[k].col + '"></i><span>' + KINDS[k].name + '</span></button>'; }).join(''))
-  + layer('arrows', 'Arrows: firms to Saudi partners (green) and Georgia counties (yellow); UN (blue); who acted or spoke on the case (orange). Older arrows fade.') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
+  + layer('arrows', 'Arrows: firms to Saudi partners (green) and Georgia counties (yellow); UN (blue); who acted or spoke on the case (orange). Older arrows fade. Point at any line to see what it is.') + layer('trails', 'Finished journeys') + layer('labels', 'Journey and place labels') + layer('places', 'Places') + layer('blocks', 'Buildings (gold: in the story)') + layer('names', 'Borders and place names');
 function apply(){
   moves.forEach(function(m){ var on = !off.moves && !off[m.kind]; m.ents.forEach(function(x){ x.show = on; }); m.ents[0].label.show = !off.labels; });
   Object.keys(DATA.places).forEach(function(k){ DATA.places[k].ent.label.show = !off.labels; if(DATA.places[k].far){ DATA.places[k].far.label.show = !off.labels; } });
