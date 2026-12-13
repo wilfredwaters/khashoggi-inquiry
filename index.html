@@ -424,14 +424,16 @@ viewer.scene.preRender.addEventListener(function(sc){
 var named = {};                            // firms whose arrow is showing
 function arcPart(i){
   if(off.arrows || told < 0 || document.body.classList.contains('reading')){ return 0; }
-  var e = events[i], now = events[told];
+  var e = events[i];
   if(told === i){
     // Paused on a step (Next, Back, a chapter): its arrow is drawn whole.
     if(!playing){ return stage === 2 ? 0 : 1; }
     var from = closeShare(e) + FLY_S / e.d, full = toCounty(e) ? LANDED : e.cut ? CUT_AT - 0.06 : GROWN;
     return stage === 2 ? 0 : Math.max(0, Math.min(1, (slotPart(e) - from) / (full - from)));
   }
-  return i < told && !e.cut && stage === 1 && (toCounty(now) || now.km >= GLOBE_KM) && e.chapter === now.chapter ? 1 : 0;
+  // Once drawn, an arrow stays to the end: readers shouldn't have to remember it.
+  // A cut tie is the exception: its arrow is taken away when cut.
+  return i < told && !e.cut ? 1 : 0;
 }
 function slotPart(e){ return (s - e.s) / e.d; }
 // How far a struck-out arrow has gone: 0 whole, 1 gone.
