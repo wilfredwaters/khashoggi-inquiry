@@ -754,7 +754,8 @@ function seek(v, secs){
   look(stage ? e.focus : e.focus.concat(e.close));
   $('slider').value = s / total * 1000;
 }
-function setPlay(on){ playing = on; $('play').innerHTML = on ? '&#10074;&#10074; Pause' : '&#9654; Play'; }
+// Playing again puts the story back in the card.
+function setPlay(on){ playing = on; $('play').innerHTML = on ? '&#10074;&#10074; Pause' : '&#9654; Play'; if(on){ backToStory(); } }
 
 viewer.scene.preUpdate.addEventListener(function(){
   var t = performance.now(), dt = Math.min(0.1, (t - lastTick) / 1000);
@@ -767,8 +768,8 @@ viewer.scene.preUpdate.addEventListener(function(){
 
 // Playing or stepping through the story always follows it.
 $('play').onclick = function(){ if(!playing && s > total - 0.1){ seek(0); } setPlay(!playing); if(playing && !follow){ setFollow(true); } };
-$('prev').onclick = function(){ setFollow(true); seek(events[Math.max(0, told - 1)].s); };
-$('next').onclick = function(){ setFollow(true); seek(events[Math.min(events.length - 1, told + 1)].s); };
+$('prev').onclick = function(){ backToStory(); setFollow(true); seek(events[Math.max(0, told - 1)].s); };
+$('next').onclick = function(){ backToStory(); setFollow(true); seek(events[Math.min(events.length - 1, told + 1)].s); };
 $('speed').onclick = function(){ speed = (speed + 1) % SPEEDS.length; this.textContent = SPEEDS[speed] + '×'; };
 $('slider').oninput = function(){ setPlay(false); seek(this.value / 1000 * total); team(); };
 
@@ -835,18 +836,19 @@ events.forEach(function(e, i){
 });
 function placeCard(id){
   return '<button type="button" class="x" aria-label="Back to the story">&times;</button><div class="l">Place</div><h2>' + esc(DATA.places[id].name) + '</h2>'
-    + '<p class="lbl">' + byPlace[id].length + (byPlace[id].length > 1 ? ' steps' : ' step') + ' of the story. Pick one to go to it.</p><ul class="evs">'
+    + '<p class="lbl">' + byPlace[id].length + (byPlace[id].length > 1 ? ' steps' : ' step') + ' of the story. Pick one to go to it; Play or &times; goes back to the story.</p><ul class="evs">'
     + byPlace[id].map(function(i){ var e = events[i]; return '<li><button type="button" data-i="' + i + '" aria-current="' + (i === told) + '"><span class="lbl">' + esc(dated(e)) + '</span>' + esc(e.title) + '</button></li>'; }).join('') + '</ul>';
 }
 // A hover shows a place; a click pins it, and pauses the story so it stays.
 function showPlace(id, pin){
   if(!byPlace[id] || pinned && !pin){ return; }
-  if(pin){ pinned = true; setPlay(false); }
+  if(pin){ pinned = true; setPlay(false); $('play').innerHTML = '&#9654; Back to story'; }
   if(shown !== id){ shown = id; $('cardIn').innerHTML = placeCard(id); }
 }
 function backToStory(){
   if(!shown){ return; }
   shown = ''; pinned = false;
+  if(!playing){ $('play').innerHTML = '&#9654; Play'; }
   if(told >= 0){ $('cardIn').innerHTML = cardOf(events[told]); }
 }
 $('cardIn').addEventListener('click', function(ev){
