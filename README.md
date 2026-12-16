@@ -27,3 +27,10 @@ Sidhu, MIT license. Buildings and roads: (c) OpenStreetMap contributors.
 `anchor.csv` ties a phrase in a paragraph to a moment and a camera view, so
 scrolling the text drives the map. The build stops if a phrase is not in the
 report, a source is missing or someone is in two places at once.
+
+## Arcs and tour
+
+Arcs are a 4 px line with a 20 px arrowhead at the tip, the standard
+across GIS for Equity apps; both ends are named. "Take the tour" walks
+through each control (`tour.js`, shared by every GIS for Equity app;
+steps in `tour-steps.js`).

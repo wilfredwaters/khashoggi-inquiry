@@ -10,6 +10,8 @@
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
 <script src="dock.js"></script>
 <script src="data.js"></script>
+<script src="tour.js" defer></script>
+<script src="tour-steps.js" defer></script>
 <style>
 :root{--bg:#0f1114;--fg:#eceae4;--muted:#a3a7ad;--line:#33373d;--panel:rgba(15,17,20,.93);--gold:#ffb703;--panelH:84px;--mapH:50svh;--sideW:min(310px,36vw);--leftW:var(--sideW);--rightW:0px;--cardW:min(380px,36vw)}
 /* Docked panels: the map gets what they leave. */
@@ -141,7 +143,7 @@ a{color:#8fc1ff}
 </style>
 </head>
 <body>
-<div id="map"><div id="clock" role="timer"></div><div id="tip" role="tooltip"></div><div id="places"><button type="button" id="placesBtn" aria-expanded="true" aria-controls="placeList">Places &#9662;</button><div id="placeList"></div></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
+<div id="map"><div id="clock" role="timer"></div><div id="tip" role="tooltip"></div><div id="places"><button type="button" id="placesBtn" aria-expanded="true" aria-controls="placeList">Places &#9662;</button><div id="placeList"></div></div><div id="tools"><div id="modes" role="group" aria-label="How to follow the story"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="report" aria-pressed="false">UN report</button></div><button id="follow" type="button" aria-pressed="true">Follow story</button><button id="tourBtn" type="button">Take the tour</button><button id="me" type="button" aria-label="Show my location" title="Show my location">&#8982;</button></div><div id="nav" role="group" aria-label="Move the camera"><button type="button" data-nav="left" aria-label="Turn left (hold)" title="Turn left (hold)">&#8634;</button><button type="button" data-nav="pup" aria-label="Pan up (hold)" title="Pan up (hold)">&#9650;</button><button type="button" data-nav="right" aria-label="Turn right (hold)" title="Turn right (hold)">&#8635;</button><button type="button" data-nav="pwest" aria-label="Pan left (hold)" title="Pan left (hold)">&#9664;</button><button type="button" data-nav="north" aria-label="Face north" title="Face north">N</button><button type="button" data-nav="peast" aria-label="Pan right (hold)" title="Pan right (hold)">&#9654;</button><button type="button" data-nav="in" aria-label="Zoom in (hold)" title="Zoom in (hold)">+</button><button type="button" data-nav="pdown" aria-label="Pan down (hold)" title="Pan down (hold)">&#9660;</button><button type="button" data-nav="out" aria-label="Zoom out (hold)" title="Zoom out (hold)">&#8722;</button><button type="button" data-nav="low" aria-label="Tilt toward the horizon (hold)" title="Tilt toward the horizon (hold)">&#8599;</button><span></span><button type="button" data-nav="high" aria-label="Tilt to look straight down (hold)" title="Tilt to look straight down (hold)">&#8601;</button></div><div id="note" role="status" hidden></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 <div id="sheet">
 <div id="panel">
@@ -222,6 +224,7 @@ var CLOSE_SHARE = 0.4, CLOSE_D = 9;         // events that visit a building firs
 var CLOSE_KM = 1.1, LABEL_M = 200000;      // how near that visit is; far labels start here
 var ARC_RISE = 0.16, ARC_COL = '#7ae0c3';  // an arrow's peak, as a share of its length
 var ACT_COL = '#ffa94d';                   // who acted or spoke on the case: rights groups, courts, governments
+var ARC_PX = 4, ARROW_PX = 20;            // every arc's line and arrowhead, as in the Saudi executions app
 var ARC_FADE = 0.18, ARC_FLOOR = 0.45;     // past arrows lose this much opacity per step, down to the floor
 var TAX_COL = '#ffd166', UN_COL = '#6db3ff', CUT_COL = '#ff3b30';   // arrows to counties; from the UN; struck out
 var LONG_D = 13, LAND_SHARE = 0.72;        // events with more to show: shortest slot, s; when a county is visited
@@ -484,21 +487,24 @@ events.forEach(function(e, i){
   var red = C.Color.fromCssColorString(CUT_COL), base = C.Color.fromCssColorString(hue);
   // Past arrows dim step by step, so the newest stands out; they never go faint enough to miss.
   var col = new C.CallbackProperty(function(t, r){ return C.Color.clone(base, r).withAlpha(i >= told ? 1 : Math.max(ARC_FLOOR, 1 - ARC_FADE * (told - i))); }, false);
-  var line = viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(col),
-    distanceDisplayCondition:far,
-    show:live(function(){ return arcPart(i) > 0.03 && !cutPart(i); }),
-    positions:live(function(){ return pts.slice(0, Math.max(2, Math.round(arcPart(i) * STEPS) + 1)); })}});
-  line.tip = {col:hue, title:e.title, where:short(e.arrow_from) + ' to ' + short(e.arrow_to), when:function(){ return dated(e); }};
+  function tipAt(){ return Math.max(1, Math.round(arcPart(i) * STEPS)); }
+  var whole = live(function(){ return arcPart(i) > 0.03 && !cutPart(i); });
+  var line = viewer.entities.add({polyline:{width:ARC_PX, arcType:C.ArcType.NONE, material:new C.ColorMaterialProperty(col),
+    distanceDisplayCondition:far, show:whole,
+    positions:live(function(){ return pts.slice(0, tipAt() + 1); })}});
+  var head = arrowHead(pts, tipAt, col, whole, far);
+  line.tip = head.tip = {col:hue, title:e.title, where:short(e.arrow_from) + ' to ' + short(e.arrow_to), when:function(){ return dated(e); }};
   if(!e.cut){ return; }
 
   // The two halves draw back from the break, each to its own end.
   function left(){ return Math.max(1, Math.round((1 - cutPart(i)) * half)); }
   function struck(){ return arcPart(i) > 0 && cutPart(i) > 0; }
   var shrinking = live(function(){ return struck() && cutPart(i) < 1; });
-  viewer.entities.add({polyline:{width:6, arcType:C.ArcType.NONE, material:red, distanceDisplayCondition:far, show:shrinking,
+  viewer.entities.add({polyline:{width:ARC_PX, arcType:C.ArcType.NONE, material:red, distanceDisplayCondition:far, show:shrinking,
     positions:live(function(){ return pts.slice(0, left() + 1); })}});
-  viewer.entities.add({polyline:{width:15, arcType:C.ArcType.NONE, material:new C.PolylineArrowMaterialProperty(red), distanceDisplayCondition:far, show:shrinking,
+  viewer.entities.add({polyline:{width:ARC_PX, arcType:C.ArcType.NONE, material:red, distanceDisplayCondition:far, show:shrinking,
     positions:live(function(){ return pts.slice(STEPS - left()); })}});
+  arrowHead(pts, function(){ return STEPS; }, red, shrinking, far);
   // The cross drops from large to its own size, and stays.
   var cross = text('\u2715', {up:0, col:CUT_COL, show:live(struck)}), words = text(e.cut, {up:62, col:CUT_COL, show:live(struck)});
   cross.font = '900 64px sans-serif';
@@ -509,6 +515,24 @@ events.forEach(function(e, i){
   viewer.entities.add({position:pts[half], label:cross});
   viewer.entities.add({position:pts[half], label:words});
 });
+// A 20 px arrowhead at point tipAt() of `pts`, turned along the line.
+function arrowImage(){
+  // White, pointing right, with a black edge; tinted per arc.
+  var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  var x = cv.getContext('2d');
+  x.beginPath(); x.moveTo(60, 32); x.lineTo(10, 8); x.lineTo(22, 32); x.lineTo(10, 56); x.closePath();
+  x.lineJoin = 'round'; x.lineWidth = 8; x.strokeStyle = '#000'; x.stroke(); x.fillStyle = '#fff'; x.fill();
+  return cv.toDataURL();
+}
+var ARROW_IMG = arrowImage();
+function arrowHead(pts, tipAt, col, show, far){
+  return viewer.entities.add({position:live(function(){ return pts[tipAt()]; }),
+    billboard:{image:ARROW_IMG, width:ARROW_PX, height:ARROW_PX, color:col, disableDepthTestDistance:Infinity, distanceDisplayCondition:far, show:show,
+      rotation:live(function(){
+        var n = tipAt(), w1 = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pts[n]), w0 = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pts[Math.max(0, n - 2)]);
+        return w0 && w1 ? Math.atan2(-(w1.y - w0.y), w1.x - w0.x) : 0;
+      })}});
+}
 function nameFirms(){
   named = {};
   events.forEach(function(e, i){
@@ -1113,6 +1137,12 @@ document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ $('abo
 var from = parseFloat(location.hash.slice(1)), first = events[Math.floor(from)];
 seek(first ? first.s + first.d * (from % 1) : 0, 0);
 team();
+
+// For the tour (tour-steps.js): set the scene each step explains.
+window.APP = {viewer:viewer, go:function(i){ backToStory(); setPlay(false); setFollow(true); seek(events[i].s); },
+  place:function(id){ goPlace(id); },
+  mode:function(m){ setMode(m); },
+  reset:function(){ setMode('story'); backToStory(); setPlay(false); setFollow(true); seek(0); }};
 var para = /^#report(\d*)$/.exec(location.hash);
 if(para){
   setMode('report');
