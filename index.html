@@ -117,6 +117,7 @@ a{color:#8fc1ff}
 /* Camera buttons. Phones use two fingers instead. */
 #nav{position:absolute;top:52px;right:14px;z-index:5;display:grid;grid-template-columns:34px 34px 34px;gap:4px}
 #nav button{height:32px;padding:0;font-size:17px;line-height:1;touch-action:none}
+@media (hover:none) and (pointer:coarse){#nav{display:none}}
 @media (max-width:700px){
   #nav{display:none}
   html,body{overflow:hidden}
