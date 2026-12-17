@@ -475,13 +475,30 @@ function guessBox(L, t, pt, size){
 }
 // The box a label would fill with its anchor at screen point pt: Cesium's own
 // measure once it has drawn the label, a guess before.
-function boxAt(L, lab, t, pt){
-  if(lab && lab.text === textOf(L, t)){
+// A label's size is kept once measured: Cesium stops measuring a hidden label, and
+// a guessed size in its place made pairs of labels take turns at one spot.
+function boxAt(L, lab, t, pt, p){
+  var text = textOf(L, t);
+  if(lab && lab.show && lab.text === text){
     var bb = C.Label.getScreenSpaceBoundingBox(lab, pt, new C.BoundingRectangle());
-    if(bb.width > 0 && bb.height > 0){ return {x:bb.x, y:bb.y, w:bb.width, h:bb.height}; }
+    if(bb.width > 0 && bb.height > 0){ p.size = {text:text, dx:bb.x - pt.x, dy:bb.y - pt.y, w:bb.width, h:bb.height}; }
   }
+  if(p.size && p.size.text === text){ return {x:pt.x + p.size.dx, y:pt.y + p.size.dy, w:p.size.w, h:p.size.h}; }
   return guessBox(L, t, pt, guessSize(L, t));
 }
+// Long names wrap: at most three words a line.
+var WRAP_WORDS = 3;
+function wrapWords(text){
+  return String(text || '').split('\n').map(function(line){
+    var w = line.split(' ').filter(Boolean), out = [];
+    if(w.length <= WRAP_WORDS){ return line; }
+    for(var i = 0; i < w.length; i += WRAP_WORDS){ out.push(w.slice(i, i + WRAP_WORDS)); }
+    var last = out[out.length - 1];
+    if(last.length === 1 && out.length > 1){ last.unshift(out[out.length - 2].pop()); }   // no word alone on a line
+    return out.map(function(x){ return x.join(' '); }).join('\n');
+  }).join('\n');
+}
+var EDGE_PX = 6, RETURN_PASSES = 3;   // a hidden label comes back after its spot is free this many times running
 // The panels drawn over the map count as taken: no label goes under them.
 var OVER_IDS = ['clock', 'places', 'tools', 'nav'];
 function overlays(){
@@ -494,6 +511,7 @@ function overlays(){
 function hits(a, b){ return a.x < b.x + b.w + LABEL_GAP && b.x < a.x + a.w + LABEL_GAP && a.y < b.y + b.h + LABEL_GAP && b.y < a.y + a.h + LABEL_GAP; }
 function placeLabels(){
   var t = viewer.clock.currentTime, cam = viewer.scene.camera.positionWC, taken = overlays(), drawn = drawnLabels();
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, occ = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, cam), said = {};
   viewer.entities.values.forEach(function(ent){
     var L = ent.label;
     if(!L){ return; }
@@ -501,30 +519,40 @@ function placeLabels(){
     if(!p){
       // First visit: keep the label's own show and offset, and add ours.
       var own = L.show, base = C.Property.getValueOrDefault(L.pixelOffset, t, new C.Cartesian2(0, 0));
-      p = ent._place = {own:own, base:C.Cartesian2.clone(base), slot:0, hide:false};
+      p = ent._place = {own:own, base:C.Cartesian2.clone(base), slot:0, dx:0, hide:false, free:0};
       L.show = new C.CallbackProperty(function(time){ return C.Property.getValueOrDefault(own, time, true) && !p.hide; }, false);
+      var ownText = L.text;
+      L.text = new C.CallbackProperty(function(time){ return wrapWords(C.Property.getValueOrUndefined(ownText, time)); }, false);
     }
     p.live = false;
     var pos = ent.position && ent.position.getValue(t), dd = C.Property.getValueOrUndefined(L.distanceDisplayCondition, t);
     if(!pos || !ent.isShowing || !textOf(L, t) || !C.Property.getValueOrDefault(p.own, t, true)){ return; }
     var dist = C.Cartesian3.distance(cam, pos);
     if(dd && (dist < dd.near || dist > dd.far)){ return; }
-    var at = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos);
-    if(!at){ return; }
-    var lab = drawn[ent.id], row = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y}).h + LABEL_GAP;
+    // Its place must be on the map and on the near side of the Earth; one name once.
+    var at = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos), text = textOf(L, t);
+    if(!at || at.x < 0 || at.x > W || at.y < 0 || at.y > H || !occ.isPointVisible(pos) || said[text]){ p.hide = true; p.free = 0; return; }
+    var lab = drawn[ent.id], row = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y}, p).h + LABEL_GAP;
     var order = [p.slot].concat(SLOTS.map(function(x, i){ return i; }).filter(function(i){ return i !== p.slot; }));
-    var got = -1, box;
+    var got = -1, box, dx = 0;
     for(var k = 0; k < order.length && got < 0; k++){
-      box = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y + SLOTS[order[k]][1] * row});
-      if(!taken.some(function(b){ return hits(box, b); })){ got = order[k]; }
+      box = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y + SLOTS[order[k]][1] * row}, p);
+      // Nudged sideways onto the map; never off its top or bottom.
+      dx = box.x < EDGE_PX ? EDGE_PX - box.x : box.x + box.w > W - EDGE_PX ? W - EDGE_PX - box.x - box.w : 0;
+      box = {x:box.x + dx, y:box.y, w:box.w, h:box.h};
+      if(box.y >= EDGE_PX && box.y + box.h <= H - EDGE_PX && !taken.some(function(b){ return hits(box, b); })){ got = order[k]; }
     }
+    // A hidden label waits until its spot has stayed free a few times running.
+    if(got >= 0 && p.hide && ++p.free < RETURN_PASSES){ taken.push(box); said[text] = true; return; }
     p.hide = got < 0;
-    if(got < 0){ return; }
+    if(got < 0){ p.free = 0; return; }
+    p.free = RETURN_PASSES;
     taken.push(box);
+    said[text] = true;
     p.live = true;
-    if(got !== p.slot || !L._placed){
-      p.slot = got; L._placed = true;
-      L.pixelOffset = new C.Cartesian2(p.base.x, p.base.y + SLOTS[got][1] * row);
+    if(got !== p.slot || Math.round(dx) !== Math.round(p.dx) || !L._placed){
+      p.slot = got; p.dx = dx; L._placed = true;
+      L.pixelOffset = new C.Cartesian2(p.base.x + dx, p.base.y + SLOTS[got][1] * row);
     }
   });
 }
@@ -542,7 +570,7 @@ function drawLeaders(){
   var drawn = drawnLabels();
   viewer.entities.values.forEach(function(ent){
     var p = ent._place, lab = drawn[ent.id];
-    if(!p || !p.slot || p.hide || !p.live || !lab || !lab.show || !lab.text || !ent.isShowing){ return; }
+    if(!p || !(p.slot || Math.abs(p.dx) > 2) || p.hide || !p.live || !lab || !lab.show || !lab.text || !ent.isShowing){ return; }
     var at = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, lab.position), pt = at && lab.computeScreenSpacePosition(viewer.scene);
     if(!pt){ return; }
     var b = C.Label.getScreenSpaceBoundingBox(lab, pt, scratchBB);
