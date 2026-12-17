@@ -432,6 +432,129 @@ Object.keys(DATA.places).forEach(function(id){
   p.ent.placeId = id;
   if(p.far){ p.far.placeId = id; }
 });
+// --- Labels never overlap (the same placer as the NEOM app) ------------------------------------------------
+//
+// Several times a second the labels on screen are placed in turn. Each keeps
+// its spot if it is free, else stacks to the nearest free row above or below,
+// with a thin leader line back to its place. With none free it hides until
+// there is room. Labels only stack: one moved sideways loses its place.
+//
+//   ● [Bechtel]           ● [Bechtel]
+//   ●[BCG] overlap ──▶    ●─┐
+//                           [BCG]
+//
+// Sizes and leader ends come from the label Cesium actually draws, so a line
+// always ends at its label, and a label not drawn (empty, hidden, too far)
+// gets no line and takes no room.
+var PLACE_MS = 120, LABEL_GAP = 4, PAD_X = 7, PAD_Y = 5, lastPlace = 0;   // PAD: Cesium's label background padding
+var SLOTS = [[0, 0], [0, -1], [0, 1], [0, -2], [0, 2], [0, -3], [0, 3], [0, -4], [0, 4], [0, -5], [0, 5]];   // rows: [_, up or down]
+// The label primitives Cesium draws, by entity id.
+function drawnLabels(){
+  var out = {}, vis = viewer.dataSourceDisplay.defaultDataSource && viewer.dataSourceDisplay._defaultDataSource;
+  (vis ? vis._visualizers : []).forEach(function(v){
+    if(v._items && v._items.values){ v._items.values.forEach(function(it){ if(it && it.label && it.entity){ out[it.entity.id] = it.label; } }); }
+  });
+  return out;
+}
+function textOf(L, t){ return String(C.Property.getValueOrUndefined(L.text, t) || ''); }
+function guessSize(L, t){
+  var text = textOf(L, t), px = +((C.Property.getValueOrUndefined(L.font, t) || '14px').match(/(\d+)px/) || [0, 14])[1];
+  var lines = text.split('\n'), w = Math.max.apply(null, lines.map(function(l){ return l.length; })) * px * 0.62;
+  return {w:w, h:lines.length * px * 1.25};
+}
+function guessBox(L, t, pt, size){
+  var hO = C.Property.getValueOrDefault(L.horizontalOrigin, t, C.HorizontalOrigin.CENTER), vO = C.Property.getValueOrDefault(L.verticalOrigin, t, C.VerticalOrigin.CENTER);
+  var x = pt.x, y = pt.y;
+  x -= hO === C.HorizontalOrigin.RIGHT ? size.w : hO === C.HorizontalOrigin.CENTER ? size.w / 2 : 0;
+  y -= vO === C.VerticalOrigin.TOP ? 0 : vO === C.VerticalOrigin.CENTER ? size.h / 2 : size.h;
+  return {x:x - PAD_X, y:y - PAD_Y, w:size.w + 2 * PAD_X, h:size.h + 2 * PAD_Y};
+}
+// The box a label would fill with its anchor at screen point pt: Cesium's own
+// measure once it has drawn the label, a guess before.
+function boxAt(L, lab, t, pt){
+  if(lab && lab.text === textOf(L, t)){
+    var bb = C.Label.getScreenSpaceBoundingBox(lab, pt, new C.BoundingRectangle());
+    if(bb.width > 0 && bb.height > 0){ return {x:bb.x, y:bb.y, w:bb.width, h:bb.height}; }
+  }
+  return guessBox(L, t, pt, guessSize(L, t));
+}
+// The panels drawn over the map count as taken: no label goes under them.
+var OVER_IDS = ['clock', 'places', 'tools', 'nav'];
+function overlays(){
+  var box = viewer.container.getBoundingClientRect();
+  return OVER_IDS.map(function(id){ return $(id); }).filter(function(el){ return el && el.offsetParent; }).map(function(el){
+    var r = el.getBoundingClientRect();
+    return {x:r.left - box.left, y:r.top - box.top, w:r.width, h:r.height};
+  });
+}
+function hits(a, b){ return a.x < b.x + b.w + LABEL_GAP && b.x < a.x + a.w + LABEL_GAP && a.y < b.y + b.h + LABEL_GAP && b.y < a.y + a.h + LABEL_GAP; }
+function placeLabels(){
+  var t = viewer.clock.currentTime, cam = viewer.scene.camera.positionWC, taken = overlays(), drawn = drawnLabels();
+  viewer.entities.values.forEach(function(ent){
+    var L = ent.label;
+    if(!L){ return; }
+    var p = ent._place;
+    if(!p){
+      // First visit: keep the label's own show and offset, and add ours.
+      var own = L.show, base = C.Property.getValueOrDefault(L.pixelOffset, t, new C.Cartesian2(0, 0));
+      p = ent._place = {own:own, base:C.Cartesian2.clone(base), slot:0, hide:false};
+      L.show = new C.CallbackProperty(function(time){ return C.Property.getValueOrDefault(own, time, true) && !p.hide; }, false);
+    }
+    p.live = false;
+    var pos = ent.position && ent.position.getValue(t), dd = C.Property.getValueOrUndefined(L.distanceDisplayCondition, t);
+    if(!pos || !ent.isShowing || !textOf(L, t) || !C.Property.getValueOrDefault(p.own, t, true)){ return; }
+    var dist = C.Cartesian3.distance(cam, pos);
+    if(dd && (dist < dd.near || dist > dd.far)){ return; }
+    var at = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos);
+    if(!at){ return; }
+    var lab = drawn[ent.id], row = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y}).h + LABEL_GAP;
+    var order = [p.slot].concat(SLOTS.map(function(x, i){ return i; }).filter(function(i){ return i !== p.slot; }));
+    var got = -1, box;
+    for(var k = 0; k < order.length && got < 0; k++){
+      box = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y + SLOTS[order[k]][1] * row});
+      if(!taken.some(function(b){ return hits(box, b); })){ got = order[k]; }
+    }
+    p.hide = got < 0;
+    if(got < 0){ return; }
+    taken.push(box);
+    p.live = true;
+    if(got !== p.slot || !L._placed){
+      p.slot = got; L._placed = true;
+      L.pixelOffset = new C.Cartesian2(p.base.x, p.base.y + SLOTS[got][1] * row);
+    }
+  });
+}
+// Leader lines, on a canvas over the map, redrawn every frame from where
+// Cesium drew each moved label this frame: anchor to the nearest edge.
+var leaders = document.createElement('canvas');
+leaders.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1';
+viewer.container.appendChild(leaders);
+var scratchBB = new C.BoundingRectangle();
+function drawLeaders(){
+  var w = viewer.container.clientWidth, h = viewer.container.clientHeight, r = window.devicePixelRatio || 1;
+  if(leaders.width !== w * r || leaders.height !== h * r){ leaders.width = w * r; leaders.height = h * r; leaders.style.width = w + 'px'; leaders.style.height = h + 'px'; }
+  var g = leaders.getContext('2d');
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.lineWidth = 1.5;
+  var drawn = drawnLabels();
+  viewer.entities.values.forEach(function(ent){
+    var p = ent._place, lab = drawn[ent.id];
+    if(!p || !p.slot || p.hide || !p.live || !lab || !lab.show || !lab.text || !ent.isShowing){ return; }
+    var at = C.SceneTransforms.worldToWindowCoordinates(viewer.scene, lab.position), pt = at && lab.computeScreenSpacePosition(viewer.scene);
+    if(!pt){ return; }
+    var b = C.Label.getScreenSpaceBoundingBox(lab, pt, scratchBB);
+    if(!(b.width > 0)){ return; }
+    var x = Math.max(b.x, Math.min(at.x, b.x + b.width)), y = Math.max(b.y, Math.min(at.y, b.y + b.height));
+    if(Math.abs(x - at.x) + Math.abs(y - at.y) < 4){ return; }
+    g.strokeStyle = lab.fillColor ? lab.fillColor.toCssColorString() : '#fff';
+    g.beginPath(); g.moveTo(at.x, at.y); g.lineTo(x, y); g.stroke();
+  });
+}
+viewer.scene.postRender.addEventListener(function(){
+  var ms = performance.now();
+  if(ms - lastPlace >= PLACE_MS){ lastPlace = ms; placeLabels(); }
+  drawLeaders();
+});
+
 // The residence's exact building is not published: a ring, not a footprint.
 viewer.entities.add({position:at('residence'), ellipse:{semiMajorAxis:38, semiMinorAxis:38, height:1, material:GOLD.withAlpha(0.3), outline:true, outlineColor:GOLD, distanceDisplayCondition:new C.DistanceDisplayCondition(0, 20000)}});
 // Counties: shown while an event is about them, the first one brighter.
