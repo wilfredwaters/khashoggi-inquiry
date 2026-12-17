@@ -118,8 +118,11 @@ a{color:#8fc1ff}
 #nav{position:absolute;top:52px;right:14px;z-index:5;display:grid;grid-template-columns:34px 34px 34px;gap:4px}
 #nav button{height:32px;padding:0;font-size:17px;line-height:1;touch-action:none}
 @media (hover:none) and (pointer:coarse){#nav{display:none}}
+/* Cesium's ion logo: required only with Cesium ion services or data. This page uses none
+   (no ion token, Esri imagery, no ion geocoder or base-layer picker), so it is off;
+   CesiumJS is credited in About. */
+#map .cesium-credit-logoContainer{display:none!important}
 @media (max-width:700px){
-  #map .cesium-credit-logoContainer img{height:14px;width:auto;vertical-align:-3px!important}   /* Cesium's logo: half size on phones */
   #nav{display:none}
   html,body{overflow:hidden}
   body{display:flex;flex-direction:column;height:100svh}
