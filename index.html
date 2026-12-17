@@ -8,11 +8,16 @@
 <script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/';</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script src="i18n-ar.js"></script>
+<script src="i18n.js" data-key="khashoggi-inquiry-lang" data-lang="ar"></script>
 <script src="dock.js"></script>
 <script src="data.js"></script>
 <script src="tour.js" defer></script>
 <script src="tour-steps.js" defer></script>
 <style>
+#langBtn{float:right;margin:2px 0 0 8px;padding:2px 8px;font-size:12px}
+html[dir=rtl] #langBtn{float:left;margin:2px 8px 0 0}
+html[dir=rtl] canvas, html[dir=rtl] #map{direction:ltr}
 :root{--bg:#0f1114;--fg:#eceae4;--muted:#a3a7ad;--line:#33373d;--panel:rgba(15,17,20,.93);--gold:#ffb703;--panelH:84px;--mapH:50svh;--sideW:min(310px,36vw);--leftW:var(--sideW);--rightW:0px;--cardW:min(380px,36vw)}
 /* Docked panels: the map gets what they leave. */
 .noside{--leftW:0px}
@@ -160,7 +165,7 @@ a{color:#8fc1ff}
 <div id="readEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the report" tabindex="0"></div>
 <div id="side">
   <div id="title">
-    <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/" style="display:inline-block;margin:0 0 4px;font:600 12px/1.4 -apple-system,'Segoe UI',Arial,sans-serif;color:inherit;opacity:.8">&larr; Other ESJ Apps</a>
+    <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/" style="display:inline-block;margin:0 0 4px;font:600 12px/1.4 -apple-system,'Segoe UI',Arial,sans-serif;color:inherit;opacity:.8">&larr; Other ESJ Apps</a> <button id="langBtn" type="button" data-no-l lang="ar">العربية</button>
     <h1>Thirteen Fifteen: The Killing of Jamal Khashoggi</h1>
     <p class="sub">A replay of the UN inquiry and later reporting. At 13:15 on 2 October 2018 he walked into the Saudi consulate in Istanbul. Content warning: murder.</p>
     <div id="key"></div>
@@ -369,13 +374,13 @@ moves.forEach(function(m){
     show:new C.CallbackProperty(past, false)}}));
 
   // Pointing at any part of the journey says what it was.
-  m.ents.forEach(function(x){ x.tip = {col:k.col, title:m.label, where:short(m.origin) + ' to ' + short(m.dest), when:function(){ return DAY.format(new Date(m.a)) + (m.start_basis === 'estimate' ? '' : ', ' + TIME.format(new Date(m.a))); }}; });
+  m.ents.forEach(function(x){ x.tip = {col:k.col, title:m.label, where:tr('{a} to {b}', {a:tr(short(m.origin)), b:tr(short(m.dest))}), when:function(){ return DAY.format(new Date(m.a)) + (m.start_basis === 'estimate' ? '' : ', ' + TIME.format(new Date(m.a))); }}; });
 });
 
 // A place's name without its detail in brackets or after a comma.
 function short(id){ return DATA.places[id].name.split(/[,(]/)[0].trim(); }
 function text(s, o){
-  return {text:s, font:'600 14px sans-serif', fillColor:C.Color.fromCssColorString(o.col || '#fff'), outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
+  return {text:typeof s === 'string' ? tr(s) : s, font:'600 14px sans-serif', fillColor:C.Color.fromCssColorString(o.col || '#fff'), outlineColor:C.Color.BLACK, outlineWidth:4, style:C.LabelStyle.FILL_AND_OUTLINE,
     verticalOrigin:C.VerticalOrigin.BOTTOM, pixelOffset:new C.Cartesian2(0, o.up), disableDepthTestDistance:Infinity, distanceDisplayCondition:o.near, show:o.show === undefined ? true : o.show};
 }
 
@@ -398,8 +403,8 @@ var lead = '', focus = {};                            // ids of the places the e
 function live(fn){ return new C.CallbackProperty(fn, false); }
 Object.keys(DATA.places).forEach(function(id){
   var p = DATA.places[id], range = FAR[id] ? new C.DistanceDisplayCondition(80000, 3e7) : new C.DistanceDisplayCondition(0, SEEN[id] || 4500);
-  var title = p.name + (p.basis === 'approx' && !FAR[id] ? ' (approximate)' : '');
-  function words(){ var n = here[id] || 0; return title + (n && now < STORY_END ? '\n' + n + ' of the fifteen' : ''); }
+  var title = tr(p.name) + (p.basis === 'approx' && !FAR[id] ? ' ' + tr('(approximate)') : '');
+  function words(){ var n = here[id] || 0; return title + (n && now < STORY_END ? '\n' + tr(n + ' of the fifteen') : ''); }
   function plate(l){
     l.showBackground = live(function(){ return !!(focus[id] || DATA.counties[id]); });
     l.backgroundColor = C.Color.fromCssColorString('#0f1114').withAlpha(0.8);
@@ -493,7 +498,7 @@ events.forEach(function(e, i){
     distanceDisplayCondition:far, show:whole,
     positions:live(function(){ return pts.slice(0, tipAt() + 1); })}});
   var head = arrowHead(pts, tipAt, col, whole, far);
-  line.tip = head.tip = {col:hue, title:e.title, where:short(e.arrow_from) + ' to ' + short(e.arrow_to), when:function(){ return dated(e); }};
+  line.tip = head.tip = {col:hue, title:e.title, where:tr('{a} to {b}', {a:tr(short(e.arrow_from)), b:tr(short(e.arrow_to))}), when:function(){ return dated(e); }};
   if(!e.cut){ return; }
 
   // The two halves draw back from the break, each to its own end.
@@ -565,7 +570,7 @@ function whereIs(p){
   var last = null;
   DATA.movements.forEach(function(m){ if(m.who.indexOf(p.id) >= 0 && m.a <= now){ last = m; } });
   if(!last){ return {at:null, text:'Saudi Arabia'}; }
-  if(now < last.b){ return {at:null, moving:true, text:last.kind === 'jet' ? last.label.split(':')[0] : 'To ' + DATA.places[last.dest].name}; }
+  if(now < last.b){ return {at:null, moving:true, text:last.kind === 'jet' ? tr(last.label.split(':')[0]) : tr('To {p}', {p:tr(DATA.places[last.dest].name)})}; }
   return {at:last.dest, text:DATA.places[last.dest].name};
 }
 function team(){
@@ -1139,7 +1144,13 @@ seek(first ? first.s + first.d * (from % 1) : 0, 0);
 team();
 
 // For the tour (tour-steps.js): set the scene each step explains.
-window.APP = {viewer:viewer, go:function(i){ backToStory(); setPlay(false); setFollow(true); seek(events[i].s); },
+// The language button: Arabic, or back to English.
+if(LANG === 'ar'){ $('langBtn').textContent = 'English'; $('langBtn').lang = 'en'; }
+$('langBtn').onclick = function(){ setLang(LANG === 'ar' ? 'en' : 'ar'); };
+window.APP = {viewer:viewer,
+  // Test hooks: the map's things with tooltips, and show one.
+  tips:function(){ return viewer.entities.values.filter(function(e){ return e.tip; }); }, tip:function(e){ showTip({id:e}, 10, 10); },
+  go:function(i){ backToStory(); setPlay(false); setFollow(true); seek(events[i].s); },
   place:function(id){ goPlace(id); },
   mode:function(m){ setMode(m); },
   reset:function(){ setMode('story'); backToStory(); setPlay(false); setFollow(true); seek(0); }};
