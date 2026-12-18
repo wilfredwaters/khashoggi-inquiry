@@ -441,7 +441,7 @@ Object.keys(DATA.places).forEach(function(id){
 // Several times a second the labels on screen are placed in turn. Each keeps
 // its spot if it is free, else stacks to the nearest free row above or below,
 // with a thin leader line back to its place. With none free it hides until
-// there is room. Labels only stack: one moved sideways loses its place.
+// there is room. Rows come first; a label beside its place keeps a leader to it.
 //
 //   ● [Bechtel]           ● [Bechtel]
 //   ●[BCG] overlap ──▶    ●─┐
@@ -451,7 +451,8 @@ Object.keys(DATA.places).forEach(function(id){
 // always ends at its label, and a label not drawn (empty, hidden, too far)
 // gets no line and takes no room.
 var PLACE_MS = 120, LABEL_GAP = 4, PAD_X = 7, PAD_Y = 5, lastPlace = 0;   // PAD: Cesium's label background padding
-var SLOTS = [[0, 0], [0, -1], [0, 1], [0, -2], [0, 2], [0, -3], [0, 3], [0, -4], [0, 4], [0, -5], [0, 5]];   // rows: [_, up or down]
+var SLOTS = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0], [0, -2], [0, 2], [1, -1], [-1, -1], [1, 1], [-1, 1], [0, -3], [0, 3], [1, -2], [-1, -2], [1, 2], [-1, 2], [0, -4], [0, 4], [0, -5], [0, 5], [2, 0], [-2, 0], [2, -1], [-2, -1], [2, 1], [-2, 1], [2, -2], [-2, -2], [2, 2], [-2, 2]];   // [right or left, up or down]
+var SIDE_PX = 16;   // a label moved sideways clears its place by this much
 // The label primitives Cesium draws, by entity id.
 function drawnLabels(){
   var out = {}, vis = viewer.dataSourceDisplay.defaultDataSource && viewer.dataSourceDisplay._defaultDataSource;
@@ -511,23 +512,89 @@ function overlays(){
 // Lines drawn this pass, as screen segments: no label sits on one. County
 // and site outlines are left out: a name inside its own area may touch them.
 var LINE_SAMPLES = 60;
-function lineSegs(t, occ, cam){
-  var segs = [];
+function lineSegs(t, realOcc, cam){
+  var segs = [], LIFT_M = 150;
+  // Lines hug or dip under the ground (casings sit just below it); the horizon test would call such points
+  // hidden, so test them a little above.
+  var occ = {isPointVisible:function(p){ var c = C.Cartographic.fromCartesian(p); return !c || c.height >= LIFT_M ? realOcc.isPointVisible(p) : realOcc.isPointVisible(C.Cartesian3.fromRadians(c.longitude, c.latitude, LIFT_M)); }};
+  // One chord a-b of a line, projected. A chord with an end hidden, far off screen or long on screen is cut into
+  // SPLIT pieces, so the part Cesium draws across the view is kept; a chord hidden at both ends and its middle is skipped.
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, SPLIT = 24, LONG_PX = 120, mid = new C.Cartesian3();
+  function proj(p){ return occ.isPointVisible(p) ? C.SceneTransforms.worldToWindowCoordinates(viewer.scene, p) : null; }
+  function wild(w){ return !w || w.x < -W || w.x > 2 * W || w.y < -H || w.y > 2 * H; }
+  function chord(a, b, wa, wb){
+    if(!wild(wa) && !wild(wb) && Math.hypot(wb.x - wa.x, wb.y - wa.y) < LONG_PX){ segs.push([wa.x, wa.y, wb.x, wb.y]); return; }
+    if(wild(wa) && wild(wb) && wild(proj(C.Cartesian3.lerp(a, b, 0.5, mid)))){ return; }
+    var prev = wild(wa) ? null : wa;
+    for(var k = 1; k <= SPLIT; k++){
+      var w = k === SPLIT ? wb : proj(C.Cartesian3.lerp(a, b, k / SPLIT, mid));
+      w = wild(w) ? null : w;
+      if(prev && w){ segs.push([prev.x, prev.y, w.x, w.y]); }
+      prev = w;
+    }
+  }
+  // A moving mark's trail (a path), sampled from its start to now.
+  viewer.entities.values.forEach(function(ent){
+    if(!ent.path || !ent.isShowing || !ent.isAvailable(t) || !ent.availability){ return; }
+    var t0 = ent.availability.start, span = C.JulianDate.secondsDifference(t, t0), prev = null;
+    var dd = C.Property.getValueOrUndefined(ent.path.distanceDisplayCondition, t), now = ent.position.getValue(t);
+    if(!now || span <= 0 || (dd && (C.Cartesian3.distance(cam, now) < dd.near || C.Cartesian3.distance(cam, now) > dd.far))){ return; }
+    var prevP = null;
+    for(var i = 0; i <= LINE_SAMPLES; i++){
+      var q = ent.position.getValue(C.JulianDate.addSeconds(t0, span * i / LINE_SAMPLES, new C.JulianDate()));
+      if(!q){ continue; }
+      var w = proj(q);
+      if(prevP){ chord(prevP, q, prev, w); }
+      prevP = q; prev = w;
+    }
+  });
   viewer.entities.values.forEach(function(ent){
     var pl = ent.polyline;
     if(!pl || ent.polygon || !ent.isShowing || !C.Property.getValueOrDefault(pl.show, t, true)){ return; }
     var pts = C.Property.getValueOrUndefined(pl.positions, t);
     if(!pts || pts.length < 2){ return; }
-    var dd = C.Property.getValueOrUndefined(pl.distanceDisplayCondition, t), d = C.Cartesian3.distance(cam, pts[pts.length >> 1]);
-    if(dd && (d < dd.near || d > dd.far)){ return; }
     var step = Math.max(1, Math.floor(pts.length / LINE_SAMPLES)), prev = null;
+    // Shown by distance as Cesium does: from the camera to the line's nearest part.
+    var dd = C.Property.getValueOrUndefined(pl.distanceDisplayCondition, t), d = Infinity;
+    for(var j = 0; dd && j < pts.length; j += step){ d = Math.min(d, C.Cartesian3.distance(cam, pts[j])); }
+    if(dd && (d < dd.near || d > dd.far)){ return; }
+    var prevP = null;
     for(var i = 0; i < pts.length; i = i === pts.length - 1 ? pts.length : Math.min(i + step, pts.length - 1)){
-      var q = occ.isPointVisible(pts[i]) ? C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pts[i]) : null;
-      if(prev && q){ segs.push([prev.x, prev.y, q.x, q.y]); }
-      prev = q;
+      var q = proj(pts[i]);
+      if(prevP){ chord(prevP, pts[i], prev, q); }
+      prevP = pts[i]; prev = q;
     }
   });
   return segs;
+}
+// The dots drawn this pass, as [x0, y0, x1, y1, x, y]: no label covers one, no leader runs over one.
+function dotBoxes(t, occ){
+  var out = [];
+  viewer.entities.values.forEach(function(ent){
+    var pt = ent.point;
+    if(!pt || !ent.isShowing || !C.Property.getValueOrDefault(pt.show, t, true)){ return; }
+    var pos = ent.position && ent.position.getValue(t), w = pos && occ.isPointVisible(pos) && C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos);
+    if(!w){ return; }
+    var r = C.Property.getValueOrDefault(pt.pixelSize, t, 8) / 2 + C.Property.getValueOrDefault(pt.outlineWidth, t, 0) + 2;
+    out.push([w.x - r, w.y - r, w.x + r, w.y + r, w.x, w.y]);
+  });
+  return out;
+}
+// A leader clashes with another when they cross or run closer than LEAD_GAP px (one along the other).
+var LEAD_GAP = 4, ANCHOR_PX = 9;
+function ptSeg(px, py, g){
+  var dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy, k = L2 ? Math.max(0, Math.min(1, ((px - g[0]) * dx + (py - g[1]) * dy) / L2)) : 0;
+  return Math.hypot(px - g[0] - k * dx, py - g[1] - k * dy);
+}
+function leadsClash(a, b){
+  if(Math.hypot(a[0] - b[0], a[1] - b[1]) < 2){ return false; }
+  return segX(a, b) || Math.min(ptSeg(a[0], a[1], b), ptSeg(a[2], a[3], b), ptSeg(b[0], b[1], a), ptSeg(b[2], b[3], a)) < LEAD_GAP;
+}
+// Does a leader cross a line, or run over a dot, away from its own anchor?
+function leadHits(lead, segs, dots){
+  function near(x, y){ return Math.hypot(x - lead[0], y - lead[1]) < ANCHOR_PX; }
+  return segs.some(function(g){ return !near(g[0], g[1]) && !near(g[2], g[3]) && segX(lead, g); }) ||
+    dots.some(function(d){ return !near(d[4], d[5]) && segHitsBox(lead, {x:d[0], y:d[1], w:d[2] - d[0], h:d[3] - d[1]}); });
 }
 // Do segments a-b and c-d cross?
 function segX(a, b){
@@ -549,7 +616,7 @@ function leaderTo(at, b){
 function hits(a, b){ return a.x < b.x + b.w + LABEL_GAP && b.x < a.x + a.w + LABEL_GAP && a.y < b.y + b.h + LABEL_GAP && b.y < a.y + a.h + LABEL_GAP; }
 function placeLabels(){
   var t = viewer.clock.currentTime, cam = viewer.scene.camera.positionWC, taken = overlays(), drawn = drawnLabels();
-  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, occ = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, cam), said = {}, segs = lineSegs(t, occ, cam), leads = [];
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, occ = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, cam), said = {}, segs = lineSegs(t, occ, cam), dots = dotBoxes(t, occ), leads = [];
   // A crosshair and its name, while they show, hold their spot, and the
   // place's own label stands down: one name once.
   var cb = viewer.container.getBoundingClientRect();
@@ -586,14 +653,19 @@ function placeLabels(){
     var got = -1, box, dx = 0;
     for(var k = 0; k < order.length && got < 0; k++){
       box = boxAt(L, lab, t, {x:at.x + p.base.x, y:at.y + p.base.y + SLOTS[order[k]][1] * row}, p);
-      // Nudged sideways onto the map; never off its top or bottom.
+      // Beside its place, if the slot says so; nudged onto the map; never off its top or bottom.
+      var sx = SLOTS[order[k]][0] * (box.w / 2 + SIDE_PX) + Math.sign(SLOTS[order[k]][0]) * Math.max(0, Math.abs(SLOTS[order[k]][0]) - 1) * box.w / 2;
+      box = {x:box.x + sx, y:box.y, w:box.w, h:box.h};
       dx = box.x < EDGE_PX ? EDGE_PX - box.x : box.x + box.w > W - EDGE_PX ? W - EDGE_PX - box.x - box.w : 0;
       box = {x:box.x + dx, y:box.y, w:box.w, h:box.h};
+      dx += sx;
       // Clear of labels, panels, lines and leaders; its own leader crosses no
       // other leader and runs under no label.
       var lead = (order[k] || Math.abs(dx) > 2) ? leaderTo(at, box) : null;
       if(box.y >= EDGE_PX && box.y + box.h <= H - EDGE_PX && !taken.some(function(b){ return hits(box, b) || (lead && segHitsBox(lead, b)); }) &&
-         !segs.some(function(s){ return segHitsBox(s, box); }) && !leads.some(function(l){ return segHitsBox(l, box) || (lead && segX(lead, l)); })){ got = order[k]; }
+         !segs.some(function(s){ return segHitsBox(s, box); }) && !leads.some(function(l){ return segHitsBox(l, box) || (lead && leadsClash(lead, l)); }) &&
+         !dots.some(function(d){ return Math.hypot(d[4] - at.x, d[5] - at.y) > 6 && box.x < d[2] && box.x + box.w > d[0] && box.y < d[3] && box.y + box.h > d[1]; }) &&
+         !(lead && leadHits(lead, segs, dots))){ got = order[k]; }
     }
     // A hidden label waits until its spot has stayed free a few times running.
     if(got >= 0 && p.hide && ++p.free < RETURN_PASSES){ taken.push(box); said[text] = true; return; }
