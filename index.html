@@ -508,10 +508,59 @@ function overlays(){
     return {x:r.left - box.left, y:r.top - box.top, w:r.width, h:r.height};
   });
 }
+// Lines drawn this pass, as screen segments: no label sits on one. County
+// and site outlines are left out: a name inside its own area may touch them.
+var LINE_SAMPLES = 60;
+function lineSegs(t, occ, cam){
+  var segs = [];
+  viewer.entities.values.forEach(function(ent){
+    var pl = ent.polyline;
+    if(!pl || ent.polygon || !ent.isShowing || !C.Property.getValueOrDefault(pl.show, t, true)){ return; }
+    var pts = C.Property.getValueOrUndefined(pl.positions, t);
+    if(!pts || pts.length < 2){ return; }
+    var dd = C.Property.getValueOrUndefined(pl.distanceDisplayCondition, t), d = C.Cartesian3.distance(cam, pts[pts.length >> 1]);
+    if(dd && (d < dd.near || d > dd.far)){ return; }
+    var step = Math.max(1, Math.floor(pts.length / LINE_SAMPLES)), prev = null;
+    for(var i = 0; i < pts.length; i = i === pts.length - 1 ? pts.length : Math.min(i + step, pts.length - 1)){
+      var q = occ.isPointVisible(pts[i]) ? C.SceneTransforms.worldToWindowCoordinates(viewer.scene, pts[i]) : null;
+      if(prev && q){ segs.push([prev.x, prev.y, q.x, q.y]); }
+      prev = q;
+    }
+  });
+  return segs;
+}
+// Do segments a-b and c-d cross?
+function segX(a, b){
+  function o(px, py, qx, qy, rx, ry){ return Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px)); }
+  return o(a[0], a[1], a[2], a[3], b[0], b[1]) !== o(a[0], a[1], a[2], a[3], b[2], b[3]) && o(b[0], b[1], b[2], b[3], a[0], a[1]) !== o(b[0], b[1], b[2], b[3], a[2], a[3]);
+}
+// Does segment s pass through box b?
+function segHitsBox(s, b){
+  var x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+  function inside(x, y){ return x > x0 && x < x1 && y > y0 && y < y1; }
+  if(inside(s[0], s[1]) || inside(s[2], s[3])){ return true; }
+  return segX(s, [x0, y0, x1, y0]) || segX(s, [x1, y0, x1, y1]) || segX(s, [x1, y1, x0, y1]) || segX(s, [x0, y1, x0, y0]);
+}
+// The leader from anchor `at` to the nearest point of box b, or null when none is drawn.
+function leaderTo(at, b){
+  var x = Math.max(b.x, Math.min(at.x, b.x + b.w)), y = Math.max(b.y, Math.min(at.y, b.y + b.h));
+  return Math.abs(x - at.x) + Math.abs(y - at.y) < 4 ? null : [at.x, at.y, x, y];
+}
 function hits(a, b){ return a.x < b.x + b.w + LABEL_GAP && b.x < a.x + a.w + LABEL_GAP && a.y < b.y + b.h + LABEL_GAP && b.y < a.y + a.h + LABEL_GAP; }
 function placeLabels(){
   var t = viewer.clock.currentTime, cam = viewer.scene.camera.positionWC, taken = overlays(), drawn = drawnLabels();
-  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, occ = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, cam), said = {};
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, occ = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, cam), said = {}, segs = lineSegs(t, occ, cam), leads = [];
+  // A crosshair and its name, while they show, hold their spot, and the
+  // place's own label stands down: one name once.
+  var cb = viewer.container.getBoundingClientRect();
+  Array.prototype.forEach.call(viewer.container.querySelectorAll('.hl'), function(el){
+    if(el.style.display !== 'block'){ return; }
+    Array.prototype.forEach.call(el.children, function(c){
+      var r = c.getBoundingClientRect();
+      if(r.width > 0){ taken.push({x:r.left - cb.left, y:r.top - cb.top, w:r.width, h:r.height}); }
+      if(c.tagName === 'B'){ said[wrapWords(c.textContent)] = true; }
+    });
+  });
   viewer.entities.values.forEach(function(ent){
     var L = ent.label;
     if(!L){ return; }
@@ -540,7 +589,11 @@ function placeLabels(){
       // Nudged sideways onto the map; never off its top or bottom.
       dx = box.x < EDGE_PX ? EDGE_PX - box.x : box.x + box.w > W - EDGE_PX ? W - EDGE_PX - box.x - box.w : 0;
       box = {x:box.x + dx, y:box.y, w:box.w, h:box.h};
-      if(box.y >= EDGE_PX && box.y + box.h <= H - EDGE_PX && !taken.some(function(b){ return hits(box, b); })){ got = order[k]; }
+      // Clear of labels, panels, lines and leaders; its own leader crosses no
+      // other leader and runs under no label.
+      var lead = (order[k] || Math.abs(dx) > 2) ? leaderTo(at, box) : null;
+      if(box.y >= EDGE_PX && box.y + box.h <= H - EDGE_PX && !taken.some(function(b){ return hits(box, b) || (lead && segHitsBox(lead, b)); }) &&
+         !segs.some(function(s){ return segHitsBox(s, box); }) && !leads.some(function(l){ return segHitsBox(l, box) || (lead && segX(lead, l)); })){ got = order[k]; }
     }
     // A hidden label waits until its spot has stayed free a few times running.
     if(got >= 0 && p.hide && ++p.free < RETURN_PASSES){ taken.push(box); said[text] = true; return; }
@@ -548,6 +601,7 @@ function placeLabels(){
     if(got < 0){ p.free = 0; return; }
     p.free = RETURN_PASSES;
     taken.push(box);
+    if(lead){ leads.push(lead); }
     said[text] = true;
     p.live = true;
     if(got !== p.slot || Math.round(dx) !== Math.round(p.dx) || !L._placed){
